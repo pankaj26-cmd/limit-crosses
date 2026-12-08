@@ -494,6 +494,54 @@ class LocalMockBackendEngine(
         Result.success(directReq)
     }
 
+    override suspend fun adminSetUserFreeze(
+        adminId: String,
+        targetUserId: String,
+        freeze: Boolean,
+        reason: String
+    ): Result<RemoteFreezeState> = withContext(Dispatchers.IO) {
+        val admin = localDataStorage.getUserById(adminId)
+        if (admin?.role != UserRole.ADMIN) {
+            return@withContext Result.failure(SecurityException("Unauthorized: Admin privilege required."))
+        }
+        val targetUser = localDataStorage.getUserById(targetUserId)
+            ?: return@withContext Result.failure(IllegalArgumentException("Target user not found."))
+
+        val now = System.currentTimeMillis()
+        val state = RemoteFreezeState(
+            userId = targetUserId,
+            isFrozen = freeze,
+            reason = if (freeze) reason.trim().ifBlank { "Frozen by Administrator" } else null,
+            updatedAtEpochMs = now
+        )
+        localDataStorage.saveUserFreezeState(state)
+
+        val inviteCode = targetUser.registeredViaInviteCode
+        if (!inviteCode.isNullOrBlank()) {
+            try {
+                CloudSyncRelayHelper.publishFreezeUpdate(inviteCode, state)
+            } catch (_: Exception) {}
+        }
+
+        localDataStorage.appendAuditLog(
+            AuditLogEntry(
+                id = SecurityManager.generateUuid(),
+                actorId = adminId,
+                actorRole = UserRole.ADMIN,
+                actionType = if (freeze) AuditActionType.USER_FROZEN_BY_ADMIN else AuditActionType.USER_UNFROZEN_BY_ADMIN,
+                description = if (freeze) {
+                    "Admin froze ${targetUser.fullName}'s monitored apps: '${state.reason}'"
+                } else {
+                    "Admin unfroze ${targetUser.fullName}'s monitored apps."
+                },
+                timestampEpochMs = now,
+                metadata = mapOf("targetUserId" to targetUserId, "isFrozen" to freeze.toString())
+            )
+        )
+
+        Result.success(state)
+    }
+
     override suspend fun adminGenerateInvite(
         adminId: String,
         defaultLimitMinutes: Int,
@@ -788,6 +836,22 @@ class LocalMockBackendEngine(
             }
         }
 
+        // 4. Check for Remote Admin Freeze / Unfreeze Override
+        for (fz in events.freezeUpdates) {
+            if (fz.userId == userId || fz.userId == user.email) {
+                val cur = localDataStorage.getUserFreezeState(userId)
+                if (cur == null || fz.updatedAtEpochMs > cur.updatedAtEpochMs) {
+                    localDataStorage.saveUserFreezeState(fz.copy(userId = userId))
+                    updatesCount++
+                    if (!fz.isFrozen) {
+                        try {
+                            AppBlockerOverlayManager.hideOverlay()
+                        } catch (_: Exception) {}
+                    }
+                }
+            }
+        }
+
         if (updatesCount > 0) {
             localDataStorage.notifyDataChanged()
         }
@@ -805,8 +869,9 @@ class LocalMockBackendEngine(
         val inviteCode = user.registeredViaInviteCode
             ?: return@withContext Result.success(false)
 
+        val activePackages = MonitoredAppCatalog.buildActivePackageMap(localDataStorage.getOptedInOptionalPackages())
         val monitored = try {
-            usageStatsHelper.queryMonitoredAppUsage()
+            usageStatsHelper.queryMonitoredAppUsage(activePackages)
         } catch (_: Exception) {
             emptyList()
         }
@@ -814,7 +879,7 @@ class LocalMockBackendEngine(
         val fbSec = monitored.find { it.packageName.contains("facebook") }?.usageSeconds ?: 0L
         val igSec = monitored.find { it.packageName.contains("instagram") }?.usageSeconds ?: 0L
         val scSec = monitored.find { it.packageName.contains("snapchat") }?.usageSeconds ?: 0L
-        val totalSec = fbSec + igSec + scSec
+        val totalSec = monitored.sumOf { it.usageSeconds }
         val now = System.currentTimeMillis()
 
         val telemetry = RemoteUsageTelemetry(

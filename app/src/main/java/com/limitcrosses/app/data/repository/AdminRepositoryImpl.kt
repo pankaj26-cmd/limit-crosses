@@ -61,6 +61,15 @@ class AdminRepositoryImpl(
         return backendClient.adminGrantDirectExtension(adminId, targetUserId, grantedMinutes, reason)
     }
 
+    override suspend fun setUserFreeze(
+        adminId: String,
+        targetUserId: String,
+        freeze: Boolean,
+        reason: String
+    ): Result<RemoteFreezeState> {
+        return backendClient.adminSetUserFreeze(adminId, targetUserId, freeze, reason)
+    }
+
     override suspend fun modifyUserLimit(
         adminId: String,
         targetUserId: String,

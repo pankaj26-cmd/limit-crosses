@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limitcrosses.app.R
+import com.limitcrosses.app.core.model.MonitoredAppCatalog
 import com.limitcrosses.app.ui.components.PankajYadavFooter
 import com.limitcrosses.app.ui.theme.*
 import com.limitcrosses.app.ui.viewmodel.AuthViewModel
@@ -192,7 +193,54 @@ fun LimitSetupScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(22.dp))
+
+            // Optional Extra Apps Opt-In Selector (User chooses whether to restrict each extra app)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = CosmicCard,
+                border = androidx.compose.foundation.BorderStroke(1.dp, CosmicCardBorder)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = "Optional Extra Apps to Restrict",
+                        fontWeight = FontWeight.Bold,
+                        color = CosmicSecondary,
+                        fontSize = 14.sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Facebook, Instagram & Snapchat are always monitored. Choose any additional apps you want included in your daily limit:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CosmicTextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    MonitoredAppCatalog.OPTIONAL_APPS.forEach { optApp ->
+                        val checked = optApp.packageName in uiState.optedInOptionalApps
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = optApp.displayName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = CosmicTextPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Switch(
+                                checked = checked,
+                                onCheckedChange = { viewModel.toggleOptionalPackageRestricted(optApp.packageName, it) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
 
             if (uiState.isLocked) {
                 Surface(

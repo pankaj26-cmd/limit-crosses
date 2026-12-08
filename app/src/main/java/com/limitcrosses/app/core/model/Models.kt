@@ -69,7 +69,11 @@ data class CombinedUsageReport(
     val resetTimeEpochMs: Long,
     val apps: List<AppUsageInfo>,
     val trackingActive: Boolean,
-    val lastPolledEpochMs: Long
+    val lastPolledEpochMs: Long,
+    val streakDays: Int = 0,
+    val isFrozenByAdmin: Boolean = false,
+    val isFocusScheduleActive: Boolean = false,
+    val blockReason: String? = null
 )
 
 enum class ExtensionStatus {
@@ -111,7 +115,11 @@ enum class AuditActionType {
     ACCOUNT_DELETION_APPROVED,
     ACCOUNT_DELETION_REJECTED,
     ACCOUNT_DELETED,
-    PERMISSION_CHANGED
+    PERMISSION_CHANGED,
+    FOCUS_SCHEDULE_CHANGED,
+    USER_FROZEN_BY_ADMIN,
+    USER_UNFROZEN_BY_ADMIN,
+    OPTIONAL_APP_TOGGLED
 }
 
 enum class DeletionRequestStatus {

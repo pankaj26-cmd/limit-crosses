@@ -34,7 +34,7 @@ val appModule = module {
     viewModel { DashboardViewModel(get(), get(), get()) }
     viewModel { UsageViewModel(get()) }
     viewModel { PermissionsViewModel(androidContext(), get()) }
-    viewModel { LimitSetupViewModel(get(), get()) }
+    viewModel { LimitSetupViewModel(get(), get(), get()) }
     viewModel { PuzzleViewModel(get(), get(), get()) }
     viewModel { ExtensionViewModel(get(), get()) }
     viewModel { AdminViewModel(get(), get(), get(), get()) }

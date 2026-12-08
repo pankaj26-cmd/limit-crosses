@@ -3,6 +3,7 @@ package com.limitcrosses.app.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.limitcrosses.app.core.model.AccountDeletionRequest
+import com.limitcrosses.app.core.model.FocusScheduleConfig
 import com.limitcrosses.app.core.model.UserAccount
 import com.limitcrosses.app.data.local.LocalDataStorage
 import com.limitcrosses.app.domain.repository.AuthRepository
@@ -15,6 +16,8 @@ data class SettingsUiState(
     val currentThemeMode: String = "SYSTEM",
     val currentUiStyle: String = "BENTO",
     val showUiPickerOnLaunch: Boolean = true,
+    val optedInOptionalApps: Set<String> = emptySet(),
+    val focusSchedule: FocusScheduleConfig = FocusScheduleConfig(),
     val isCloudSyncEnabled: Boolean = false,
     val cloudEndpoint: String = "",
     val currentUser: UserAccount? = null,
@@ -35,6 +38,8 @@ class SettingsViewModel(
             currentThemeMode = localDataStorage.getAppThemeMode(),
             currentUiStyle = localDataStorage.getAppUiStyle(),
             showUiPickerOnLaunch = localDataStorage.shouldShowUiPickerOnLaunch(),
+            optedInOptionalApps = localDataStorage.getOptedInOptionalPackages(),
+            focusSchedule = localDataStorage.getFocusSchedule(),
             isCloudSyncEnabled = localDataStorage.isCloudSyncEnabled(),
             cloudEndpoint = localDataStorage.getCloudEndpoint()
         )
@@ -73,6 +78,16 @@ class SettingsViewModel(
     fun setShowUiPickerOnLaunch(show: Boolean) {
         localDataStorage.setShowUiPickerOnLaunch(show)
         _uiState.value = _uiState.value.copy(showUiPickerOnLaunch = show)
+    }
+
+    fun setOptionalPackageRestricted(packageName: String, restricted: Boolean) {
+        localDataStorage.setOptionalPackageRestricted(packageName, restricted)
+        _uiState.value = _uiState.value.copy(optedInOptionalApps = localDataStorage.getOptedInOptionalPackages())
+    }
+
+    fun updateFocusSchedule(config: FocusScheduleConfig) {
+        localDataStorage.saveFocusSchedule(config)
+        _uiState.value = _uiState.value.copy(focusSchedule = config)
     }
 
     fun refreshDeletionStatus() {

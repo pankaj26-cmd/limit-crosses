@@ -21,9 +21,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limitcrosses.app.R
+import com.limitcrosses.app.core.model.FocusPolicyEvaluator
+import com.limitcrosses.app.core.model.FocusScheduleConfig
+import com.limitcrosses.app.core.model.MonitoredAppCatalog
 import com.limitcrosses.app.core.model.UserRole
+import com.limitcrosses.app.data.remote.CloudSyncRelayHelper
 import com.limitcrosses.app.platform.update.UpdateState
 import com.limitcrosses.app.ui.components.DeviceSetupGuideDialog
+import com.limitcrosses.app.ui.components.ScannableQrCodeCard
 import com.limitcrosses.app.ui.theme.*
 import com.limitcrosses.app.ui.viewmodel.AboutViewModel
 import com.limitcrosses.app.ui.viewmodel.AuthViewModel
@@ -46,6 +51,7 @@ fun SettingsScreen(
     val shareState by aboutViewModel.shareState.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     var showDeviceGuideDialog by remember { mutableStateOf(false) }
+    var showRegistrationQrDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = CosmicBackground,
@@ -118,25 +124,42 @@ fun SettingsScreen(
                     if (uiState.currentUser?.role == UserRole.USER) {
                         Spacer(modifier = Modifier.height(12.dp))
                         val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-                        OutlinedButton(
-                            onClick = {
-                                val user = uiState.currentUser ?: return@OutlinedButton
-                                val syncCode = com.limitcrosses.app.data.remote.CloudSyncRelayHelper.generateOfflineSyncCode(
-                                    user = user,
-                                    inviteCode = user.registeredViaInviteCode ?: "LC-UNIVERSAL",
-                                    limitMinutes = 30
-                                )
-                                clipboard.setText(androidx.compose.ui.text.AnnotatedString(syncCode))
-                                android.widget.Toast.makeText(context, "Registration code copied! Share with your Admin.", android.widget.Toast.LENGTH_LONG).show()
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, CosmicSecondary),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicSecondary),
-                            modifier = Modifier.fillMaxWidth().height(38.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Share Registration with Admin", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            OutlinedButton(
+                                onClick = {
+                                    val user = uiState.currentUser ?: return@OutlinedButton
+                                    val syncCode = CloudSyncRelayHelper.generateOfflineSyncCode(
+                                        user = user,
+                                        inviteCode = user.registeredViaInviteCode ?: "LC-UNIVERSAL",
+                                        limitMinutes = 30
+                                    )
+                                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(syncCode))
+                                    android.widget.Toast.makeText(context, "Registration code copied! Share with your Admin.", android.widget.Toast.LENGTH_LONG).show()
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, CosmicSecondary),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicSecondary),
+                                modifier = Modifier.weight(1f).height(38.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp)
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Copy Code", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Button(
+                                onClick = { showRegistrationQrDialog = true },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = CosmicPrimary),
+                                modifier = Modifier.weight(1f).height(38.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp)
+                            ) {
+                                Icon(Icons.Default.QrCode2, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Show Sync QR", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
                         }
                     }
                 }
@@ -319,6 +342,205 @@ fun SettingsScreen(
                         checked = uiState.showUiPickerOnLaunch,
                         onCheckedChange = { settingsViewModel.setShowUiPickerOnLaunch(it) }
                     )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Monitored Apps & Optional Opt-In Controls (Feature 3)
+            Text(
+                text = "Monitored Apps & Opt-In Pool",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = CosmicTextPrimary
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Core 3 apps stay strictly protected. Toggle extra distracting apps below to choose whether you want Limit Crosses to restrict them.",
+                style = MaterialTheme.typography.labelSmall,
+                color = CosmicTextSecondary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = CosmicCard,
+                border = BorderStroke(1.dp, CosmicCardBorder)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = "CORE RESTRICTED APPS (ALWAYS MONITORED)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = CosmicPrimary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MonitoredAppCatalog.CORE_APPS.forEach { coreApp ->
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = CosmicPrimary.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, CosmicPrimary.copy(alpha = 0.35f)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(Icons.Default.Lock, contentDescription = null, tint = CosmicPrimary, modifier = Modifier.size(12.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = coreApp.displayName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CosmicTextPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(color = CosmicCardBorder)
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = "OPTIONAL EXTRA APPS (YOUR CHOICE TO RESTRICT)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = CosmicSecondary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    MonitoredAppCatalog.OPTIONAL_APPS.forEachIndexed { idx, optApp ->
+                        val isRestricted = optApp.packageName in uiState.optedInOptionalApps
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = optApp.displayName,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = CosmicTextPrimary,
+                                    fontSize = 14.sp
+                                )
+                                Text(
+                                    text = if (isRestricted) "Included in daily quota & blocker" else "Unrestricted — tap to opt in",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isRestricted) CosmicSecondary else CosmicTextMuted
+                                )
+                            }
+                            Switch(
+                                checked = isRestricted,
+                                onCheckedChange = { checked ->
+                                    settingsViewModel.setOptionalPackageRestricted(optApp.packageName, checked)
+                                }
+                            )
+                        }
+                        if (idx < MonitoredAppCatalog.OPTIONAL_APPS.lastIndex) {
+                            HorizontalDivider(color = CosmicCardBorder.copy(alpha = 0.4f))
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Scheduled Bedtime / Focus Blackout Lock (Feature 2)
+            Text(
+                text = "Bedtime & Focus Blackout Schedule",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = CosmicTextPrimary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = CosmicCard,
+                border = BorderStroke(
+                    1.dp,
+                    if (uiState.focusSchedule.enabled) CosmicSecondary.copy(alpha = 0.6f) else CosmicCardBorder
+                )
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    val schedule = uiState.focusSchedule
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = schedule.label.ifBlank { "Bedtime Lock" },
+                                fontWeight = FontWeight.Bold,
+                                color = CosmicTextPrimary,
+                                fontSize = 15.sp
+                            )
+                            Text(
+                                text = "${FocusPolicyEvaluator.formatMinuteOfDay(schedule.startMinuteOfDay)} – ${FocusPolicyEvaluator.formatMinuteOfDay(schedule.endMinuteOfDay)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (schedule.enabled) CosmicSecondary else CosmicTextMuted
+                            )
+                        }
+                        Switch(
+                            checked = schedule.enabled,
+                            onCheckedChange = { enabled ->
+                                settingsViewModel.updateFocusSchedule(schedule.copy(enabled = enabled))
+                            }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Quick Blackout Presets (Auto-locks monitored apps during quiet hours):",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CosmicTextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    val presets = listOf(
+                        FocusScheduleConfig(enabled = true, startMinuteOfDay = 22 * 60 + 30, endMinuteOfDay = 6 * 60 + 30, label = "Bedtime Lock"),
+                        FocusScheduleConfig(enabled = true, startMinuteOfDay = 14 * 60, endMinuteOfDay = 17 * 60, label = "Study Deep Work"),
+                        FocusScheduleConfig(enabled = true, startMinuteOfDay = 21 * 60, endMinuteOfDay = 7 * 60, label = "Digital Detox")
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        presets.forEach { preset ->
+                            val isSelected = schedule.enabled &&
+                                schedule.startMinuteOfDay == preset.startMinuteOfDay &&
+                                schedule.endMinuteOfDay == preset.endMinuteOfDay
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { settingsViewModel.updateFocusSchedule(preset) },
+                                label = {
+                                    Text(
+                                        text = when (preset.label) {
+                                            "Bedtime Lock" -> "Sleep\n10:30p"
+                                            "Study Deep Work" -> "Study\n2p–5p"
+                                            else -> "Detox\n9p–7a"
+                                        },
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -736,6 +958,55 @@ fun SettingsScreen(
                     flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
                 }
                 context.startActivity(intent)
+            }
+        )
+    }
+
+    if (showRegistrationQrDialog) {
+        val currentUser = uiState.currentUser
+        val syncCode = remember(currentUser?.id, currentUser?.registeredViaInviteCode) {
+            currentUser?.let {
+                CloudSyncRelayHelper.generateOfflineSyncCode(
+                    user = it,
+                    inviteCode = it.registeredViaInviteCode ?: "LC-UNIVERSAL",
+                    limitMinutes = 30
+                )
+            } ?: ""
+        }
+        AlertDialog(
+            onDismissRequest = { showRegistrationQrDialog = false },
+            containerColor = CosmicCard,
+            shape = RoundedCornerShape(18.dp),
+            title = {
+                Text("Link Device via QR", color = CosmicTextPrimary, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Ask your Admin to open Admin Console -> Import User Registration and scan this QR code.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CosmicTextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    if (syncCode.isNotBlank()) {
+                        ScannableQrCodeCard(
+                            content = syncCode,
+                            caption = "User Sync QR (${currentUser?.fullName ?: ""})",
+                            size = 200.dp
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showRegistrationQrDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = CosmicPrimary)
+                ) {
+                    Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
+                }
             }
         )
     }

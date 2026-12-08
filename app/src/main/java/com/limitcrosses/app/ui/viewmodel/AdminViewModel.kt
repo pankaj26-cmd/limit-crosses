@@ -16,6 +16,7 @@ data class AdminUiState(
     val managedUsers: List<UserAccount> = emptyList(),
     val userLimits: Map<String, DailyLimitConfig> = emptyMap(),
     val userExtraMinutesGranted: Map<String, Int> = emptyMap(), // How much extra time admin has given to each user today
+    val userFreezeStates: Map<String, RemoteFreezeState> = emptyMap(),
     val userUsageReports: Map<String, CombinedUsageReport> = emptyMap(), // Usage on all monitored apps
     val userInactiveAlerts: List<String> = emptyList(), // Alerts if user uninstalled or disconnected
     val pendingExtensions: List<ExtensionRequest> = emptyList(),
@@ -183,11 +184,16 @@ class AdminViewModel(
                 }
             }
 
+            val freezeStatesMap = users.associate { u ->
+                u.id to (localDataStorage.getUserFreezeState(u.id) ?: RemoteFreezeState(u.id, false))
+            }
+
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 managedUsers = users,
                 userLimits = limitsMap,
                 userExtraMinutesGranted = extraMinutesMap,
+                userFreezeStates = freezeStatesMap,
                 userUsageReports = reportsMap,
                 userInactiveAlerts = inactiveAlerts,
                 pendingExtensions = pendingExts,
@@ -276,6 +282,25 @@ class AdminViewModel(
                 refreshAll()
             }.onFailure { ex ->
                 _uiState.value = _uiState.value.copy(errorMessage = ex.message ?: "Failed to extend user time.")
+            }
+        }
+    }
+
+    fun toggleUserFreeze(
+        targetUserId: String,
+        freeze: Boolean,
+        reason: String
+    ) {
+        viewModelScope.launch {
+            val admin = authRepository.getActiveUser() ?: return@launch
+            val res = adminRepository.setUserFreeze(admin.id, targetUserId, freeze, reason)
+            res.onSuccess {
+                _uiState.value = _uiState.value.copy(
+                    successMessage = if (freeze) "User's monitored apps frozen immediately." else "User's monitored apps unfrozen."
+                )
+                refreshAll()
+            }.onFailure { ex ->
+                _uiState.value = _uiState.value.copy(errorMessage = ex.message ?: "Failed to update freeze state.")
             }
         }
     }

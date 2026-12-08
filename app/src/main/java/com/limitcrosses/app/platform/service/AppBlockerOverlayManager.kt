@@ -34,7 +34,12 @@ object AppBlockerOverlayManager {
         return Settings.canDrawOverlays(context)
     }
 
-    fun showOverlay(context: Context, blockedPackage: String, appName: String) {
+    fun showOverlay(
+        context: Context,
+        blockedPackage: String,
+        appName: String,
+        blockReason: String? = null
+    ) {
         if (!hasOverlayPermission(context)) {
             // Fallback: If overlay permission not granted, bounce to home screen and launch activity
             bounceToHome(context)
@@ -51,7 +56,7 @@ object AppBlockerOverlayManager {
         }
 
         try {
-            val overlayView = buildOverlayView(context, appName, blockedPackage)
+            val overlayView = buildOverlayView(context, appName, blockedPackage, blockReason)
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -87,7 +92,12 @@ object AppBlockerOverlayManager {
         }
     }
 
-    private fun buildOverlayView(context: Context, appName: String, blockedPackage: String): View {
+    private fun buildOverlayView(
+        context: Context,
+        appName: String,
+        blockedPackage: String,
+        blockReason: String? = null
+    ): View {
         val root = FrameLayout(context).apply {
             setBackgroundColor(Color.parseColor("#E60B0E17")) // 90% opaque dark cosmic navy
             isClickable = true
@@ -159,10 +169,11 @@ object AppBlockerOverlayManager {
 
         // Description
         val desc = TextView(context).apply {
-            text = if (isLoggedOut)
-                "You are signed out of Limit Crosses. Social apps remain locked. Step away from distractions and focus on yourself now."
-            else
-                "Your combined 0–45m social allowance has hit 0 minutes. Reset occurs at midnight (12:00 AM)."
+            text = when {
+                isLoggedOut -> "You are signed out of Limit Crosses. Social apps remain locked. Step away from distractions and focus on yourself now."
+                !blockReason.isNullOrBlank() -> "Blocked: $blockReason. Reset / unlock updates automatically."
+                else -> "Your combined daily allowance has hit 0 minutes. Reset occurs at midnight (12:00 AM)."
+            }
             textSize = 13f
             setTextColor(Color.parseColor("#FF94A3B8"))
             gravity = Gravity.CENTER

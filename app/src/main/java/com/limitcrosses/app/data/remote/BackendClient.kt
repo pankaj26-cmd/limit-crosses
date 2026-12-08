@@ -47,6 +47,13 @@ interface BackendClient {
         reason: String
     ): Result<ExtensionRequest>
 
+    suspend fun adminSetUserFreeze(
+        adminId: String,
+        targetUserId: String,
+        freeze: Boolean,
+        reason: String
+    ): Result<RemoteFreezeState>
+
     suspend fun adminGenerateInvite(
         adminId: String,
         defaultLimitMinutes: Int,

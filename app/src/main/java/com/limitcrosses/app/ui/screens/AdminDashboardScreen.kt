@@ -3,6 +3,7 @@ package com.limitcrosses.app.ui.screens
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,7 +35,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.limitcrosses.app.R
 import com.limitcrosses.app.core.model.*
+import com.limitcrosses.app.core.security.QrCodeHelper
 import com.limitcrosses.app.ui.components.PankajYadavFooter
+import com.limitcrosses.app.ui.components.ScannableQrCodeCard
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import com.limitcrosses.app.ui.theme.*
 import com.limitcrosses.app.ui.viewmodel.AdminViewModel
 import com.limitcrosses.app.ui.viewmodel.AuthViewModel
@@ -86,6 +91,18 @@ fun AdminDashboardScreen(
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
     var importCodeInput by remember { mutableStateOf("") }
+    val importQrLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val contents = result.contents
+        if (!contents.isNullOrBlank()) {
+            val extracted = QrCodeHelper.extractSyncCodeFromScan(contents)
+            if (extracted.startsWith("LCR-")) {
+                importCodeInput = extracted
+                Toast.makeText(context, "Scanned user sync QR!", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "QR does not contain a valid LCR sync code", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     var targetUserToModify by remember { mutableStateOf<UserAccount?>(null) }
     var newLimitInput by remember { mutableStateOf("30") }
     var auditReasonInput by remember { mutableStateOf("") }
@@ -267,6 +284,12 @@ fun AdminDashboardScreen(
                                         Text(text = "SHAREABLE INVITATION CODE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = CosmicSecondary)
                                         Spacer(modifier = Modifier.height(6.dp))
                                         Text(text = code, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = CosmicTextPrimary, letterSpacing = 2.sp)
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        ScannableQrCodeCard(
+                                            content = QrCodeHelper.buildInviteQrContent(code),
+                                            caption = "Scan QR on user device to join",
+                                            size = 160.dp
+                                        )
                                         Spacer(modifier = Modifier.height(12.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                             Button(
@@ -506,17 +529,34 @@ fun AdminDashboardScreen(
                                                         )
                                                     }
                                                 }
-                                                Surface(
-                                                    shape = RoundedCornerShape(6.dp),
-                                                    color = CosmicSecondary.copy(alpha = 0.15f)
-                                                ) {
-                                                    Text(
-                                                        text = user.status.name,
-                                                        color = CosmicSecondary,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                                    )
+                                                val isFrozen = uiState.userFreezeStates[user.id]?.isFrozen == true
+                                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    if (isFrozen) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(6.dp),
+                                                            color = CosmicDanger.copy(alpha = 0.22f)
+                                                        ) {
+                                                            Text(
+                                                                text = "FROZEN",
+                                                                color = CosmicDanger,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontWeight = FontWeight.ExtraBold,
+                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = CosmicSecondary.copy(alpha = 0.15f)
+                                                    ) {
+                                                        Text(
+                                                            text = user.status.name,
+                                                            color = CosmicSecondary,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
 
@@ -558,7 +598,7 @@ fun AdminDashboardScreen(
                                             val fbSec = apps.find { it.packageName.contains("facebook") }?.usageSeconds ?: 0L
                                             val igSec = apps.find { it.packageName.contains("instagram") }?.usageSeconds ?: 0L
                                             val scSec = apps.find { it.packageName.contains("snapchat") }?.usageSeconds ?: 0L
-                                            val totalUsedSec = fbSec + igSec + scSec
+                                            val totalUsedSec = apps.sumOf { it.usageSeconds }
                                             val totalUsedMin = (totalUsedSec / 60).toInt()
 
                                             Row(
@@ -656,6 +696,37 @@ fun AdminDashboardScreen(
                                                     Spacer(modifier = Modifier.width(4.dp))
                                                     Text("Extend (Up to 2h)", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black)
                                                 }
+                                            }
+
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            val isUserFrozen = uiState.userFreezeStates[user.id]?.isFrozen == true
+                                            OutlinedButton(
+                                                onClick = {
+                                                    viewModel.toggleUserFreeze(
+                                                        targetUserId = user.id,
+                                                        freeze = !isUserFrozen,
+                                                        reason = if (!isUserFrozen) "Remote Freeze Now triggered by Admin" else "Remote Unfreeze by Admin"
+                                                    )
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                border = BorderStroke(1.dp, if (isUserFrozen) CosmicSuccess else CosmicDanger),
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    contentColor = if (isUserFrozen) CosmicSuccess else CosmicDanger
+                                                ),
+                                                modifier = Modifier.fillMaxWidth().height(38.dp),
+                                                contentPadding = PaddingValues(horizontal = 8.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isUserFrozen) Icons.Default.LockOpen else Icons.Default.AcUnit,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = if (isUserFrozen) "Unfreeze User Apps" else "Freeze Now (Instant Lock)",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
                                             }
                                         }
                                     }
@@ -1138,6 +1209,26 @@ fun AdminDashboardScreen(
                         singleLine = false,
                         maxLines = 3
                     )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = {
+                            importQrLauncher.launch(
+                                ScanOptions().apply {
+                                    setPrompt("Scan User Sync QR Code")
+                                    setBeepEnabled(true)
+                                    setOrientationLocked(false)
+                                }
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, CosmicSecondary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicSecondary),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Scan User Sync QR", fontWeight = FontWeight.Bold)
+                    }
                 }
             },
             confirmButton = {

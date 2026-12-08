@@ -72,6 +72,12 @@ interface AdminRepository {
         grantedMinutes: Int,
         reason: String
     ): Result<ExtensionRequest>
+    suspend fun setUserFreeze(
+        adminId: String,
+        targetUserId: String,
+        freeze: Boolean,
+        reason: String
+    ): Result<RemoteFreezeState>
     suspend fun modifyUserLimit(adminId: String, targetUserId: String, newMinutes: Int, reason: String): Result<DailyLimitConfig>
     suspend fun listAuditLogs(): Result<List<AuditLogEntry>>
     suspend fun listAllInvites(): Result<List<InviteCode>>

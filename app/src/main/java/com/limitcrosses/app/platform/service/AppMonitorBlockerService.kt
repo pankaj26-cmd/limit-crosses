@@ -13,13 +13,14 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.limitcrosses.app.MainActivity
-import com.limitcrosses.app.R
+import com.limitcrosses.app.core.model.MonitoredAppCatalog
 import com.limitcrosses.app.core.model.UserRole
 import com.limitcrosses.app.data.local.LocalDataStorage
 import com.limitcrosses.app.data.remote.BackendClient
 import com.limitcrosses.app.domain.repository.UsageRepository
 import com.limitcrosses.app.platform.receiver.LimitCrossesDeviceAdminReceiver
 import com.limitcrosses.app.platform.usage.UsageStatsHelper
+import com.limitcrosses.app.platform.widget.LimitCrossesWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,10 +30,10 @@ import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
 /**
- * Background Foreground Service that continuously tracks foreground social app usage
- * (Facebook, Instagram, Snapchat). When the combined daily allowance hits 0,
- * it immediately intercepts the user by launching the LimitReachedScreen
- * over the monitored app and posting a high-priority heads-up warning.
+ * Background Foreground Service that continuously tracks monitored foreground apps
+ * (Core FB/IG/Snap + any user-opted-in extra apps), shows live remaining countdowns &
+ * low-time warning alerts (10m, 5m, 1m), syncs remote Admin freeze/extension policies,
+ * and updates Android Home Screen Widgets.
  */
 class AppMonitorBlockerService : Service() {
 
@@ -45,6 +46,7 @@ class AppMonitorBlockerService : Service() {
         private const val ALERT_CHANNEL_ID = "limit_crosses_alert_channel"
         private const val FOREGROUND_NOTIFICATION_ID = 9001
         private const val ALERT_NOTIFICATION_ID = 9002
+        private const val WARN_NOTIFICATION_ID = 9003
 
         fun start(context: Context) {
             val intent = Intent(context, AppMonitorBlockerService::class.java).apply {
@@ -74,7 +76,9 @@ class AppMonitorBlockerService : Service() {
     private var monitorJob: Job? = null
     private var lastInterceptionEpochMs = 0L
     private var lastBackgroundTelemetryPushEpochMs = 0L
+    private var lastNotificationRefreshMs = 0L
     private var lastDayOfYear = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+    private val warnedThresholdsToday = mutableSetOf<Int>()
 
     override fun onCreate() {
         super.onCreate()
@@ -87,7 +91,7 @@ class AppMonitorBlockerService : Service() {
             return START_NOT_STICKY
         }
 
-        startForeground(FOREGROUND_NOTIFICATION_ID, buildForegroundNotification())
+        startForeground(FOREGROUND_NOTIFICATION_ID, buildForegroundNotification("Monitoring active apps..."))
         startMonitoringLoop()
 
         return START_STICKY
@@ -100,13 +104,14 @@ class AppMonitorBlockerService : Service() {
         monitorJob = serviceScope.launch {
             while (isActive) {
                 try {
-                    // Check for midnight day rollover (crossing 12:00:00 AM)
                     val currentDay = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
                     if (currentDay != lastDayOfYear) {
                         lastDayOfYear = currentDay
+                        warnedThresholdsToday.clear()
                         try {
                             AppBlockerOverlayManager.hideOverlay()
                             usageRepository.refreshUsage()
+                            LimitCrossesWidgetProvider.requestWidgetUpdate(applicationContext)
                             val currentUid = localDataStorage.getCurrentUserId()
                             if (currentUid != null) {
                                 val user = localDataStorage.getUserById(currentUid)
@@ -117,27 +122,58 @@ class AppMonitorBlockerService : Service() {
                         } catch (_: Exception) {}
                     }
 
+                    val activePackages = MonitoredAppCatalog.buildActivePackageMap(
+                        localDataStorage.getOptedInOptionalPackages()
+                    )
                     val foregroundPkg = usageStatsHelper.getForegroundPackage()
-                    val isSocialApp = foregroundPkg != null && UsageStatsHelper.MONITORED_PACKAGES.containsKey(foregroundPkg)
+                    val isRestrictedApp = foregroundPkg != null && activePackages.containsKey(foregroundPkg)
+                    val report = usageRepository.refreshUsage()
 
-                    if (isSocialApp) {
-                        val report = usageRepository.refreshUsage()
-                        val appMeta = UsageStatsHelper.MONITORED_PACKAGES[foregroundPkg]
+                    if (isRestrictedApp) {
+                        val appMeta = activePackages[foregroundPkg]
                         val appName = appMeta?.first ?: foregroundPkg!!
 
+                        // 1. Check 10m, 5m, 1m low-time warning alerts before exhaustion
+                        if (!report.isLimitReached && report.remainingSeconds > 0L) {
+                            val remMin = ((report.remainingSeconds + 59L) / 60L).toInt()
+                            for (threshold in listOf(10, 5, 1)) {
+                                if (remMin <= threshold && warnedThresholdsToday.add(threshold)) {
+                                    postLowTimeWarningAlert(threshold, appName)
+                                }
+                            }
+                        }
+
+                        // 2. Hard interception if limit exhausted, frozen by Admin, or Focus/Bedtime Lock active
                         if (report.isLimitReached) {
-                            // Enforce rate-limited interception (at most once every 3 seconds to prevent thrashing)
                             val now = System.currentTimeMillis()
                             if (now - lastInterceptionEpochMs > 3000L) {
                                 lastInterceptionEpochMs = now
-                                interceptSocialApp(foregroundPkg!!, appName)
+                                interceptSocialApp(foregroundPkg!!, appName, report.blockReason)
                             }
                         }
                     }
 
-                    // Background Telemetry Heartbeat (15s if actively using social apps, 45s normal heartbeat)
                     val now = System.currentTimeMillis()
-                    val pushInterval = if (isSocialApp) 15_000L else 45_000L
+
+                    // Update live countdown in foreground notification + widget every ~5 seconds
+                    if (now - lastNotificationRefreshMs >= 5_000L) {
+                        lastNotificationRefreshMs = now
+                        val statusText = when {
+                            report.isFrozenByAdmin -> "FROZEN by Administrator • Monitored apps locked"
+                            report.isFocusScheduleActive -> "FOCUS LOCK active • Scheduled quiet hours"
+                            report.isLimitReached -> "0m left today • Resets at 12:00 AM"
+                            else -> {
+                                val m = report.remainingSeconds / 60L
+                                val s = report.remainingSeconds % 60L
+                                "${m}m ${s}s remaining • ${activePackages.size} apps guarded • ${report.streakDays}d streak"
+                            }
+                        }
+                        updateForegroundNotification(statusText)
+                        LimitCrossesWidgetProvider.requestWidgetUpdate(applicationContext)
+                    }
+
+                    // Sync & Telemetry Heartbeat (15s when inside monitored app, 35s normal)
+                    val pushInterval = if (isRestrictedApp) 15_000L else 35_000L
                     if (now - lastBackgroundTelemetryPushEpochMs >= pushInterval) {
                         lastBackgroundTelemetryPushEpochMs = now
                         val currentUid = localDataStorage.getCurrentUserId()
@@ -145,6 +181,7 @@ class AppMonitorBlockerService : Service() {
                             val user = localDataStorage.getUserById(currentUid)
                             if (user != null && user.role != UserRole.ADMIN && !user.registeredViaInviteCode.isNullOrBlank()) {
                                 try {
+                                    backendClient.syncUserUpdates(currentUid)
                                     backendClient.publishUsageTelemetry(currentUid)
                                 } catch (_: Exception) {}
                             }
@@ -152,14 +189,12 @@ class AppMonitorBlockerService : Service() {
                     }
                 } catch (_: Exception) {}
 
-                // Poll every 1.5 seconds for responsive foreground interception
                 delay(1500L)
             }
         }
     }
 
-    private fun interceptSocialApp(packageName: String, appName: String) {
-        // 1. Immediately drop out of the social app back to the launcher home screen
+    private fun interceptSocialApp(packageName: String, appName: String, blockReason: String?) {
         try {
             val homeIntent = Intent(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_HOME)
@@ -168,10 +203,8 @@ class AppMonitorBlockerService : Service() {
             startActivity(homeIntent)
         } catch (_: Exception) {}
 
-        // 2. Display the impassable full-screen overlay over the social app
-        AppBlockerOverlayManager.showOverlay(applicationContext, packageName, appName)
+        AppBlockerOverlayManager.showOverlay(applicationContext, packageName, appName, blockReason)
 
-        // 3. Launch LimitReachedScreen in Limit Crosses
         try {
             val launchIntent = Intent(applicationContext, MainActivity::class.java).apply {
                 action = ACTION_LIMIT_REACHED
@@ -184,10 +217,8 @@ class AppMonitorBlockerService : Service() {
             startActivity(launchIntent)
         } catch (_: Exception) {}
 
-        // 4. High-priority Heads-up Notification
-        postLimitReachedAlert(appName)
+        postLimitReachedAlert(appName, blockReason)
 
-        // 5. Optional Enterprise Device Owner Hardware Lock
         try {
             val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
             val adminComponent = ComponentName(this, LimitCrossesDeviceAdminReceiver::class.java)
@@ -197,7 +228,7 @@ class AppMonitorBlockerService : Service() {
         } catch (_: Exception) {}
     }
 
-    private fun buildForegroundNotification(): Notification {
+    private fun buildForegroundNotification(contentText: String): Notification {
         val launchIntent = Intent(this, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
             this,
@@ -208,15 +239,42 @@ class AppMonitorBlockerService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
-            .setContentTitle("Limit Crosses Protection Active")
-            .setContentText("Monitoring Facebook, Instagram & Snapchat combined daily limit.")
+            .setContentTitle("Limit Crosses Active")
+            .setContentText(contentText)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOnlyAlertOnce(true)
             .setOngoing(true)
             .build()
     }
 
-    private fun postLimitReachedAlert(appName: String) {
+    private fun updateForegroundNotification(contentText: String) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        nm?.notify(FOREGROUND_NOTIFICATION_ID, buildForegroundNotification(contentText))
+    }
+
+    private fun postLowTimeWarningAlert(minutesLeft: Int, appName: String) {
+        val launchIntent = Intent(this, MainActivity::class.java)
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            2,
+            launchIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val notification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("$minutesLeft min remaining in $appName")
+            .setContentText("Your combined Limit Crosses allowance will lock in $minutesLeft minute(s).")
+            .setContentIntent(pendingIntent)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        nm?.notify(WARN_NOTIFICATION_ID, notification)
+    }
+
+    private fun postLimitReachedAlert(appName: String, blockReason: String?) {
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             action = ACTION_LIMIT_REACHED
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -230,8 +288,8 @@ class AppMonitorBlockerService : Service() {
 
         val notification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("Daily Limit Reached for $appName")
-            .setContentText("Your 0-45m daily allowance is exhausted. Tap to solve puzzles & request extra time.")
+            .setContentTitle("Limit Crosses: $appName Blocked")
+            .setContentText(blockReason ?: "Your daily allowance is exhausted. Tap to solve puzzles & request extra time.")
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
@@ -250,15 +308,15 @@ class AppMonitorBlockerService : Service() {
                 "Protection Status",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Shows real-time foreground monitoring status of social apps."
+                description = "Shows real-time remaining daily screen time countdown."
             }
 
             val alertChannel = NotificationChannel(
                 ALERT_CHANNEL_ID,
-                "Limit Reached Alerts",
+                "Limit & Countdown Alerts",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notifies when daily limit is exhausted and an app is intercepted."
+                description = "Notifies at 10m/5m/1m remaining and when restricted apps are blocked."
             }
 
             notificationManager.createNotificationChannel(guardChannel)
@@ -271,4 +329,3 @@ class AppMonitorBlockerService : Service() {
         monitorJob?.cancel()
     }
 }
-

@@ -38,6 +38,7 @@ class MidnightResetReceiver : BroadcastReceiver(), KoinComponent {
 
                 // 2. Refresh usage repository to force zeroed baseline for new calendar day
                 usageRepository.refreshUsage()
+                com.limitcrosses.app.platform.widget.LimitCrossesWidgetProvider.requestWidgetUpdate(context)
 
                 // 3. If logged in as client user with invite binding, publish 0s telemetry to cloud relay
                 val currentUserId = localDataStorage.getCurrentUserId()

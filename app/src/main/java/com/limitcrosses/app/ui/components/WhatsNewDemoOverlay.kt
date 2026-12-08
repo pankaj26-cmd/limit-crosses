@@ -43,32 +43,46 @@ fun WhatsNewDemoScreen(
     val slides = remember {
         listOf(
             DemoFeatureSlide(
-                badge = "UI OVERHAUL • 1 OF 4",
-                title = "6 Switchable App UIs + Nothing OS Style",
-                description = "Transform the entire app into Bento Chrono-Grid, Spatial Horizon, Zen Mandala, Cyber Cockpit HUD, Swiss 45-Dot Matrix, or Nothing OS Glyph.",
-                howItWorks = "Tap any style below right now to preview it live, or switch anytime on app open and in Settings.",
+                badge = "DISCIPLINE ANALYTICS • 1 OF 6",
+                title = "Real 7-Day History & Discipline Streaks",
+                description = "Track genuine 7-day social usage pulled straight from Android UsageStats + persisted daily snapshots, with a live Discipline Streak counter for consecutive under-cap days.",
+                howItWorks = "Open Detailed Usage Telemetry anytime to view your 7-day bar chart and streak count.",
+                icon = Icons.Default.LocalFireDepartment
+            ),
+            DemoFeatureSlide(
+                badge = "SMART LOCKOUTS • 2 OF 6",
+                title = "Bedtime Blackout & Admin Freeze Now",
+                description = "Auto-lock distracting apps during scheduled sleep/study hours in Settings, while Admins can trigger an instant remote 'Freeze Now' override whenever accountability is needed.",
+                howItWorks = "Choose Sleep (10:30 PM–6:30 AM), Study, or Detox presets directly inside Settings.",
+                icon = Icons.Default.Bedtime
+            ),
+            DemoFeatureSlide(
+                badge = "OPT-IN CONTROL • 3 OF 6",
+                title = "Expandable Extra Apps With Your Opt-In",
+                description = "Facebook, Instagram & Snapchat stay strictly protected, while YouTube, X (Twitter), Reddit, Threads, TikTok & Chrome give YOU an individual toggle to restrict or leave free.",
+                howItWorks = "Flip any optional extra app ON or OFF anytime inside Settings -> Monitored Apps Pool.",
+                icon = Icons.Default.Tune
+            ),
+            DemoFeatureSlide(
+                badge = "LIVE ALERTS & WIDGETS • 4 OF 6",
+                title = "Countdown Alerts & Styled Home Widgets",
+                description = "See real-time remaining minutes in your status bar, receive heads-up warnings at 10m, 5m & 1m left, and pin a Home Screen Widget styled to match your active UI theme.",
+                howItWorks = "Long-press your home screen -> Widgets -> Limit Crosses to pin your live daily gauge.",
+                icon = Icons.Default.NotificationsActive
+            ),
+            DemoFeatureSlide(
+                badge = "INSTANT ONBOARDING • 5 OF 6",
+                title = "QR Invite & User Sync Scanner",
+                description = "Admins generate scannable QR codes right alongside LC-XXXX invite codes, and users can join or sync instantly via Camera scan or Gallery QR photo.",
+                howItWorks = "No manual typing needed — tap 'Scan Invite QR' during signup or 'Show Sync QR' in Settings.",
+                icon = Icons.Default.QrCodeScanner
+            ),
+            DemoFeatureSlide(
+                badge = "THEMES & ADMIN BONUS • 6 OF 6",
+                title = "6 Switchable UIs & Up to 2h Admin Extensions",
+                description = "Pick Nothing OS Glyph, Bento, Spatial, Zen, Cockpit, or Swiss Matrix with paired 2.5s opening animations, plus Admin +120m (2h) bonus extensions.",
+                howItWorks = "Try switching live themes or simulating an Admin bonus below right now!",
                 icon = Icons.Default.Palette
-            ),
-            DemoFeatureSlide(
-                badge = "LAUNCH EXPERIENCE • 2 OF 4",
-                title = "Dynamic 2.5s Stylized Opening Animation",
-                description = "Every app launch opens with a smooth 2.5-second animated intro tailored automatically to whichever UI style you chose last.",
-                howItWorks = "Whether you pick Nothing OS Glyph rings, Bento tiles, or Cyber Radar, your opening animation matches your vibe.",
-                icon = Icons.Default.AutoAwesome
-            ),
-            DemoFeatureSlide(
-                badge = "ADMIN POWER • 3 OF 4",
-                title = "Admin Can Extend Time Up to 2 Hours (120 Min)",
-                description = "Administrators can now directly extend any managed user's daily social allowance by up to +120 minutes (2 full hours) right from the Admin Console.",
-                howItWorks = "Tap the presets below to simulate how extra time stacks cleanly onto your remaining daily budget until midnight.",
-                icon = Icons.Default.MoreTime
-            ),
-            DemoFeatureSlide(
-                badge = "UPDATES & SHARING • 4 OF 4",
-                title = "In-App Self-Updates & Direct APK Share",
-                description = "Check for future updates inside About & Updates, download & install directly inside the app, or share your installed APK over WhatsApp, Quick Share & Bluetooth.",
-                howItWorks = "Whenever future updates install, this interactive walkthrough opens automatically once to demo the new tools!",
-                icon = Icons.Default.SystemUpdate
             )
         )
     }
@@ -188,9 +202,53 @@ fun WhatsNewDemoScreen(
 
                         // Per-Slide Interactive Mini Sandbox
                         when (currentIndex) {
-                            0 -> {
-                                // Live UI Style Tap Switcher right inside What's New
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            1 -> {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = CosmicSurface,
+                                    border = BorderStroke(1.dp, CosmicSecondary.copy(alpha = 0.5f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column {
+                                            Text(
+                                                "Preset Blackout Schedules + Instant Admin Freeze",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.sp,
+                                                color = CosmicTextPrimary
+                                            )
+                                            Text(
+                                                "Sleep 10:30 PM–6:30 AM • Study 2–5 PM • Remote Sync",
+                                                fontSize = 11.sp,
+                                                color = CosmicSecondary
+                                            )
+                                        }
+                                        Icon(Icons.Default.AcUnit, contentDescription = null, tint = CosmicDanger, modifier = Modifier.size(22.dp))
+                                    }
+                                }
+                            }
+
+                            2 -> {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = CosmicSurface,
+                                    border = BorderStroke(1.dp, CosmicSecondary.copy(alpha = 0.45f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("Core Mandatory: Facebook • Instagram • Snapchat", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CosmicPrimary)
+                                        Text("Optional Opt-In: YouTube • X • Reddit • Threads • TikTok • Chrome", fontSize = 11.sp, color = CosmicTextSecondary)
+                                    }
+                                }
+                            }
+
+                            5 -> {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    // Live UI Style Tap Switcher right inside What's New
                                     AppUiStyle.entries.chunked(2).forEach { pair ->
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -217,103 +275,66 @@ fun WhatsNewDemoScreen(
                                             }
                                         }
                                     }
+                                    val totalSimulatedCap = 45 + simulatedBonusMin
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = CosmicSurface,
+                                        border = BorderStroke(1.dp, CosmicSuccess.copy(alpha = 0.6f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text("Admin Bonus Demo: 45m + ${simulatedBonusMin}m", fontSize = 11.sp, color = CosmicTextSecondary)
+                                                Text("= $totalSimulatedCap min", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = CosmicSuccess)
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                listOf(15, 30, 60, 120).forEach { mins ->
+                                                    val sel = simulatedBonusMin == mins
+                                                    OutlinedButton(
+                                                        onClick = { simulatedBonusMin = mins },
+                                                        modifier = Modifier.weight(1f).height(32.dp),
+                                                        contentPadding = PaddingValues(0.dp),
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        border = BorderStroke(1.dp, if (sel) CosmicSuccess else CosmicCardBorder),
+                                                        colors = ButtonDefaults.outlinedButtonColors(
+                                                            containerColor = if (sel) CosmicSuccess.copy(alpha = 0.2f) else CosmicCard,
+                                                            contentColor = if (sel) CosmicSuccess else CosmicTextPrimary
+                                                        )
+                                                    ) {
+                                                        Text(if (mins == 120) "+2h" else "+${mins}m", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                     if (onTryUiSwitcher != null) {
                                         TextButton(onClick = onTryUiSwitcher) {
                                             Text("Open Full 6-UI Preview Gallery →", color = CosmicSecondary, fontWeight = FontWeight.Bold)
                                         }
                                     }
-                                }
-                            }
-
-                            1 -> {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = CosmicSurface,
-                                    border = BorderStroke(1.dp, CosmicSecondary.copy(alpha = 0.5f)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column {
-                                            Text(
-                                                "Active Opening Animation",
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 13.sp,
-                                                color = CosmicTextPrimary
-                                            )
-                                            Text(
-                                                "Currently paired with: ${currentStyle.title}",
-                                                fontSize = 11.sp,
-                                                color = CosmicSecondary
-                                            )
-                                        }
-                                        Icon(Icons.Default.PlayCircle, contentDescription = null, tint = CosmicPrimary, modifier = Modifier.size(28.dp))
-                                    }
-                                }
-                            }
-
-                            2 -> {
-                                // Interactive 2-hour extension simulator
-                                val totalSimulatedCap = 45 + simulatedBonusMin
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = CosmicSurface,
-                                    border = BorderStroke(1.dp, CosmicSuccess.copy(alpha = 0.6f)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Row(
+                                    if (onOpenAboutUpdates != null) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                onCompleteDemo()
+                                                onOpenAboutUpdates()
+                                            },
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, CosmicSecondary)
                                         ) {
-                                            Text("Base 45m + Admin +${simulatedBonusMin}m", fontSize = 12.sp, color = CosmicTextSecondary)
-                                            Text("= $totalSimulatedCap min total", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = CosmicSuccess)
+                                            Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp), tint = CosmicSecondary)
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Open About, Check Updates & Share APK →", color = CosmicSecondary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            listOf(15, 30, 60, 120).forEach { mins ->
-                                                val sel = simulatedBonusMin == mins
-                                                OutlinedButton(
-                                                    onClick = { simulatedBonusMin = mins },
-                                                    modifier = Modifier.weight(1f).height(34.dp),
-                                                    contentPadding = PaddingValues(0.dp),
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    border = BorderStroke(1.dp, if (sel) CosmicSuccess else CosmicCardBorder),
-                                                    colors = ButtonDefaults.outlinedButtonColors(
-                                                        containerColor = if (sel) CosmicSuccess.copy(alpha = 0.2f) else CosmicCard,
-                                                        contentColor = if (sel) CosmicSuccess else CosmicTextPrimary
-                                                    )
-                                                ) {
-                                                    Text(if (mins == 120) "+2h" else "+${mins}m", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            3 -> {
-                                if (onOpenAboutUpdates != null) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            onCompleteDemo()
-                                            onOpenAboutUpdates()
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, CosmicSecondary)
-                                    ) {
-                                        Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp), tint = CosmicSecondary)
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Open About, Check Updates & Share APK →", color = CosmicSecondary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
                                 }
                             }

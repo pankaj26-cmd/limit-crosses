@@ -1,12 +1,14 @@
 package com.limitcrosses.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -39,7 +41,7 @@ fun UsageDetailsScreen(
                 title = { Text(stringResource(R.string.usage_details_title), color = CosmicTextPrimary) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.action_back), tint = CosmicTextPrimary)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back), tint = CosmicTextPrimary)
                     }
                 },
                 actions = {
@@ -93,9 +95,55 @@ fun UsageDetailsScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Discipline Streak Banner (Real 7-Day Tracking)
+            val streakDays = report?.streakDays ?: 0
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = CosmicCard,
+                border = BorderStroke(1.dp, if (streakDays > 0) CosmicSuccess.copy(alpha = 0.6f) else CosmicCardBorder)
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.LocalFireDepartment,
+                            contentDescription = null,
+                            tint = if (streakDays > 0) CosmicSuccess else CosmicTextMuted,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Discipline Streak",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = CosmicTextPrimary
+                            )
+                            Text(
+                                text = if (streakDays > 0) "$streakDays consecutive day${if (streakDays == 1) "" else "s"} within daily limit" else "Stay below today's cap to start a streak",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CosmicTextSecondary
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${streakDays}d",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Black,
+                        color = if (streakDays > 0) CosmicSuccess else CosmicTextMuted
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(20.dp))
 
-            // 7-Day History Table
+            // 7-Day History Bar Chart + Table
             Text(
                 text = stringResource(R.string.usage_history_7days),
                 style = MaterialTheme.typography.titleMedium,
@@ -104,6 +152,62 @@ fun UsageDetailsScreen(
             )
 
             Spacer(modifier = Modifier.height(10.dp))
+
+            if (history.isNotEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = CosmicCard,
+                    border = BorderStroke(1.dp, CosmicCardBorder)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        history.reversed().forEach { item ->
+                            val maxRef = maxOf(item.limitMinutes, 1)
+                            val ratio = (item.usedMinutes.toFloat() / maxRef.toFloat()).coerceIn(0.06f, 1f)
+                            val overLimit = item.usedMinutes >= item.limitMinutes && item.limitMinutes > 0
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = "${item.usedMinutes}m",
+                                    fontSize = 10.sp,
+                                    color = if (overLimit) CosmicDanger else CosmicTextSecondary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .width(18.dp)
+                                        .height(84.dp),
+                                    contentAlignment = Alignment.BottomCenter
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .fillMaxHeight(ratio)
+                                            .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                                            .background(if (overLimit) CosmicDanger else CosmicPrimary)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = item.dateString.take(3),
+                                    fontSize = 10.sp,
+                                    color = CosmicTextMuted
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
             history.forEach { item ->
                 HistoryRow(item = item)

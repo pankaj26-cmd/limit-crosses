@@ -8,21 +8,18 @@ import android.content.Intent
 import android.os.Process
 import android.provider.Settings
 import com.limitcrosses.app.core.model.AppUsageInfo
+import com.limitcrosses.app.core.model.MonitoredAppCatalog
 import java.util.Calendar
 import java.util.TimeZone
 
 class UsageStatsHelper(private val context: Context) {
 
     companion object {
-        const val PKG_FACEBOOK = "com.facebook.katana"
-        const val PKG_INSTAGRAM = "com.instagram.android"
-        const val PKG_SNAPCHAT = "com.snapchat.android"
+        const val PKG_FACEBOOK = MonitoredAppCatalog.PKG_FACEBOOK
+        const val PKG_INSTAGRAM = MonitoredAppCatalog.PKG_INSTAGRAM
+        const val PKG_SNAPCHAT = MonitoredAppCatalog.PKG_SNAPCHAT
 
-        val MONITORED_PACKAGES = mapOf(
-            PKG_FACEBOOK to Pair("Facebook", "facebook.com"),
-            PKG_INSTAGRAM to Pair("Instagram", "instagram.com"),
-            PKG_SNAPCHAT to Pair("Snapchat", "snapchat.com")
-        )
+        val MONITORED_PACKAGES = MonitoredAppCatalog.buildActivePackageMap(emptySet())
     }
 
     private val usageStatsManager =
@@ -60,7 +57,6 @@ class UsageStatsHelper(private val context: Context) {
     /**
      * Determines which package is currently in the foreground by examining the latest
      * lifecycle state transitions over the recent window (looking back to today's midnight or up to 2 hours).
-     * This avoids returning null when a user has been inside an app for more than a few seconds.
      */
     fun getForegroundPackage(): String? {
         if (!hasUsagePermission() || usageStatsManager == null) return null
@@ -108,22 +104,22 @@ class UsageStatsHelper(private val context: Context) {
         }
     }
 
-    /**
-     * Calculates today's local midnight timestamp in the current timezone,
-     * robustly handling DST transitions and timezone changes.
-     */
     fun getTodayMidnightEpochMs(): Long {
+        return getDayMidnightEpochMs(daysAgo = 0)
+    }
+
+    fun getDayMidnightEpochMs(daysAgo: Int): Long {
         val calendar = Calendar.getInstance(TimeZone.getDefault())
         calendar.set(Calendar.HOUR_OF_DAY, 0)
         calendar.set(Calendar.MINUTE, 0)
         calendar.set(Calendar.SECOND, 0)
         calendar.set(Calendar.MILLISECOND, 0)
+        if (daysAgo != 0) {
+            calendar.add(Calendar.DAY_OF_YEAR, -daysAgo)
+        }
         return calendar.timeInMillis
     }
 
-    /**
-     * Calculates the next local midnight timestamp.
-     */
     fun getNextMidnightEpochMs(): Long {
         val calendar = Calendar.getInstance(TimeZone.getDefault())
         calendar.set(Calendar.HOUR_OF_DAY, 0)
@@ -134,21 +130,43 @@ class UsageStatsHelper(private val context: Context) {
         return calendar.timeInMillis
     }
 
-    /**
-     * Queries foreground events or usage stats for the 3 monitored packages since today's midnight.
-     * Uses a multi-activity tracking state machine with boundary clamping to ensure that:
-     * 1. Intra-app navigation (Feed -> Reel -> Comments) does not prematurely clear the session.
-     * 2. Switching to other apps (WhatsApp, Launcher) correctly closes active monitored sessions.
-     * 3. Screen off / device lock cleanly concludes active sessions.
-     * 4. Currently running foreground apps receive active time down to the exact second.
-     * 5. Fallback to aggregated system stats ensures non-zero metrics on restrictive OEM firmware.
-     */
-    fun queryMonitoredAppUsage(): List<AppUsageInfo> {
+    fun queryMonitoredAppUsage(
+        activePackages: Map<String, Pair<String, String>> = MONITORED_PACKAGES
+    ): List<AppUsageInfo> {
         val startTime = getTodayMidnightEpochMs()
         val endTime = System.currentTimeMillis()
+        return queryUsageForWindow(startTime, endTime, activePackages, includeLiveOpenAtEnd = true)
+    }
 
-        if (!hasUsagePermission() || usageStatsManager == null) {
-            return MONITORED_PACKAGES.map { (pkg, meta) ->
+    /**
+     * Queries real usage for any past calendar day ([daysAgo] = 1 for yesterday, etc.)
+     * across [activePackages].
+     */
+    fun queryHistoricalDayTotalSeconds(
+        daysAgo: Int,
+        activePackages: Map<String, Pair<String, String>> = MONITORED_PACKAGES
+    ): Long {
+        if (daysAgo <= 0) {
+            return queryMonitoredAppUsage(activePackages).sumOf { it.usageSeconds }
+        }
+        val dayStart = getDayMidnightEpochMs(daysAgo)
+        val dayEnd = getDayMidnightEpochMs(daysAgo - 1) - 1L
+        return queryUsageForWindow(dayStart, dayEnd, activePackages, includeLiveOpenAtEnd = false)
+            .sumOf { it.usageSeconds }
+    }
+
+    /**
+     * Multi-activity state-machine query over [startTime..endTime] with boundary clamping
+     * and OEM aggregated-stats fallback.
+     */
+    fun queryUsageForWindow(
+        startTime: Long,
+        endTime: Long,
+        activePackages: Map<String, Pair<String, String>>,
+        includeLiveOpenAtEnd: Boolean
+    ): List<AppUsageInfo> {
+        if (!hasUsagePermission() || usageStatsManager == null || endTime <= startTime) {
+            return activePackages.map { (pkg, meta) ->
                 AppUsageInfo(
                     packageName = pkg,
                     displayName = meta.first,
@@ -161,22 +179,19 @@ class UsageStatsHelper(private val context: Context) {
 
         val usageMap = mutableMapOf<String, Long>()
         val lastTimeMap = mutableMapOf<String, Long>()
-        MONITORED_PACKAGES.keys.forEach {
+        activePackages.keys.forEach {
             usageMap[it] = 0L
             lastTimeMap[it] = 0L
         }
 
-        // Maximum physical ceiling: cannot exceed elapsed physical seconds since midnight today
-        val maxPossibleSecondsToday = ((endTime - startTime) / 1000L).coerceAtLeast(0L)
+        val maxPossibleSecondsInWindow = ((endTime - startTime) / 1000L).coerceAtLeast(0L)
 
         try {
-            // Query events starting slightly before midnight to capture ongoing midnight crossovers
             val queryStart = startTime - (2 * 60 * 60 * 1000L)
             val events = usageStatsManager.queryEvents(queryStart, endTime)
 
             if (events != null) {
                 val event = UsageEvents.Event()
-                // Map of active activity sessions: "$packageName/$className" -> start timestamp
                 val activeActivities = mutableMapOf<String, Long>()
 
                 while (events.hasNextEvent()) {
@@ -188,9 +203,8 @@ class UsageStatsHelper(private val context: Context) {
 
                     when (event.eventType) {
                         UsageEvents.Event.ACTIVITY_RESUMED,
-                        1 -> { // MOVE_TO_FOREGROUND
-                            if (MONITORED_PACKAGES.containsKey(pkg)) {
-                                // If this activity was already active, credit elapsed duration
+                        1 -> {
+                            if (activePackages.containsKey(pkg)) {
                                 val prevStart = activeActivities.remove(actKey)
                                 if (prevStart != null && time > prevStart) {
                                     val effStart = prevStart.coerceAtLeast(startTime)
@@ -205,10 +219,8 @@ class UsageStatsHelper(private val context: Context) {
                                     lastTimeMap[pkg] = time
                                 }
                             } else {
-                                // User switched to a non-monitored package (Launcher, WhatsApp, Settings, etc.)
-                                // Conclude all monitored activities currently marked as active
                                 val keysToClose = activeActivities.keys.filter { k ->
-                                    MONITORED_PACKAGES.keys.any { k.startsWith("$it/") }
+                                    activePackages.keys.any { k.startsWith("$it/") }
                                 }
                                 for (k in keysToClose) {
                                     val start = activeActivities.remove(k)
@@ -229,8 +241,8 @@ class UsageStatsHelper(private val context: Context) {
                         }
 
                         UsageEvents.Event.ACTIVITY_PAUSED,
-                        2 -> { // MOVE_TO_BACKGROUND
-                            if (MONITORED_PACKAGES.containsKey(pkg)) {
+                        2 -> {
+                            if (activePackages.containsKey(pkg)) {
                                 val start = activeActivities.remove(actKey)
                                 if (start != null && time > start) {
                                     val effStart = start.coerceAtLeast(startTime)
@@ -249,9 +261,8 @@ class UsageStatsHelper(private val context: Context) {
                         16, // SCREEN_NON_INTERACTIVE
                         17  // KEYGUARD_SHOWN
                         -> {
-                            // Screen turned off / locked: conclude all active monitored activities
                             val keysToClose = activeActivities.keys.filter { k ->
-                                MONITORED_PACKAGES.keys.any { k.startsWith("$it/") }
+                                activePackages.keys.any { k.startsWith("$it/") }
                             }
                             for (k in keysToClose) {
                                 val start = activeActivities.remove(k)
@@ -272,32 +283,30 @@ class UsageStatsHelper(private val context: Context) {
                     }
                 }
 
-                // Credit any monitored activities currently still active in the foreground at endTime
-                for ((k, start) in activeActivities) {
-                    val mPkg = k.substringBefore("/")
-                    if (MONITORED_PACKAGES.containsKey(mPkg) && endTime > start) {
-                        val effStart = start.coerceAtLeast(startTime)
-                        val effEnd = endTime
-                        if (effEnd > effStart) {
-                            val activeSec = (effEnd - effStart) / 1000L
-                            usageMap[mPkg] = (usageMap[mPkg] ?: 0L) + activeSec
-                            lastTimeMap[mPkg] = endTime
+                if (includeLiveOpenAtEnd) {
+                    for ((k, start) in activeActivities) {
+                        val mPkg = k.substringBefore("/")
+                        if (activePackages.containsKey(mPkg) && endTime > start) {
+                            val effStart = start.coerceAtLeast(startTime)
+                            if (endTime > effStart) {
+                                val activeSec = (endTime - effStart) / 1000L
+                                usageMap[mPkg] = (usageMap[mPkg] ?: 0L) + activeSec
+                                lastTimeMap[mPkg] = endTime
+                            }
                         }
                     }
                 }
             }
         } catch (_: Exception) {}
 
-        // Fallback: If queryEvents produced 0s across all monitored apps (e.g. system usage cache flushed or delayed),
-        // check queryAndAggregateUsageStats directly
         if (usageMap.values.all { it == 0L }) {
             try {
                 val aggregated = usageStatsManager.queryAndAggregateUsageStats(startTime, endTime)
                 if (!aggregated.isNullOrEmpty()) {
-                    MONITORED_PACKAGES.keys.forEach { pkg ->
+                    activePackages.keys.forEach { pkg ->
                         val stat = aggregated[pkg]
                         if (stat != null && stat.totalTimeInForeground > 0L) {
-                            val sec = (stat.totalTimeInForeground / 1000L).coerceIn(0L, maxPossibleSecondsToday)
+                            val sec = (stat.totalTimeInForeground / 1000L).coerceIn(0L, maxPossibleSecondsInWindow)
                             usageMap[pkg] = sec
                             if (stat.lastTimeUsed > (lastTimeMap[pkg] ?: 0L)) {
                                 lastTimeMap[pkg] = stat.lastTimeUsed
@@ -308,13 +317,12 @@ class UsageStatsHelper(private val context: Context) {
             } catch (_: Exception) {}
         }
 
-        // Clamp each monitored package to physical elapsed time today
-        MONITORED_PACKAGES.keys.forEach { pkg ->
+        activePackages.keys.forEach { pkg ->
             val raw = usageMap[pkg] ?: 0L
-            usageMap[pkg] = raw.coerceIn(0L, maxPossibleSecondsToday)
+            usageMap[pkg] = raw.coerceIn(0L, maxPossibleSecondsInWindow)
         }
 
-        return MONITORED_PACKAGES.map { (pkg, meta) ->
+        return activePackages.map { (pkg, meta) ->
             AppUsageInfo(
                 packageName = pkg,
                 displayName = meta.first,

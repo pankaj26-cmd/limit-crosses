@@ -30,12 +30,19 @@ import androidx.compose.ui.unit.sp
 import com.limitcrosses.app.BuildConfig
 import com.limitcrosses.app.core.model.AppUsageInfo
 import com.limitcrosses.app.core.model.CombinedUsageReport
+import com.limitcrosses.app.ui.components.styleCornerRadius
 import com.limitcrosses.app.ui.theme.*
 
 private fun brandColorForPackage(pkg: String, fallback: Color, snapColor: Color): Color = when (pkg) {
     "com.facebook.katana" -> BrandFacebook
     "com.instagram.android" -> BrandInstagram
     "com.snapchat.android" -> snapColor
+    "com.google.android.youtube" -> Color(0xFFFF3B30)
+    "com.twitter.android" -> Color(0xFF1DA1F2)
+    "com.reddit.frontpage" -> Color(0xFFFF5722)
+    "com.instagram.barcelona" -> BrandInstagram
+    "com.zhiliaoapp.musically" -> Color(0xFF00F2EA)
+    "com.android.chrome" -> Color(0xFF4285F4)
     else -> fallback
 }
 
@@ -74,6 +81,79 @@ fun StyledDashboardBody(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // v2.1.0 Policy / Freeze Alert & Live Streak Strip across all 6 UI themes
+        if (report?.isFrozenByAdmin == true || report?.isFocusScheduleActive == true) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(styleCornerRadius(uiStyle)),
+                color = CosmicDanger.copy(alpha = 0.16f),
+                border = BorderStroke(1.dp, CosmicDanger.copy(alpha = 0.6f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (report.isFrozenByAdmin) Icons.Default.AcUnit else Icons.Default.Bedtime,
+                        contentDescription = null,
+                        tint = CosmicDanger,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = if (report.isFrozenByAdmin) "FROZEN BY ADMIN" else "BEDTIME / FOCUS LOCK ACTIVE",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Black,
+                            color = CosmicDanger
+                        )
+                        Text(
+                            text = report.blockReason ?: "Monitored apps are currently restricted.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CosmicTextPrimary
+                        )
+                    }
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onNavigateToUsage() },
+            shape = RoundedCornerShape(styleCornerRadius(uiStyle)),
+            color = CosmicCard,
+            border = BorderStroke(1.dp, CosmicCardBorder)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = if ((report?.streakDays ?: 0) > 0) CosmicSuccess else CosmicTextMuted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "${report?.streakDays ?: 0}-Day Discipline Streak",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = CosmicTextPrimary
+                    )
+                }
+                Text(
+                    text = "${apps.size} Apps Active →",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CosmicSecondary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
         when (uiStyle) {
             AppUiStyle.BENTO -> BentoDashboardContent(
                 apps = apps,

@@ -40,6 +40,10 @@ class LocalDataStorage(context: Context) {
         private const val KEY_SHOW_UI_PICKER_ON_LAUNCH = "show_ui_picker_on_launch"
         private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
         private const val KEY_USER_USAGE_TELEMETRY_JSON = "user_usage_telemetry_json"
+        private const val KEY_OPTED_IN_OPTIONAL_APPS = "opted_in_optional_apps"
+        private const val KEY_FOCUS_SCHEDULE_JSON = "focus_schedule_json"
+        private const val KEY_USER_FREEZE_STATES_JSON = "user_freeze_states_json"
+        private const val KEY_DAILY_USAGE_SNAPSHOTS_JSON = "daily_usage_snapshots_json"
     }
 
     init {
@@ -627,6 +631,121 @@ class LocalDataStorage(context: Context) {
 
     fun clearSeenPuzzlePrompts(level: Int) {
         prefs.edit().remove("seen_puzzles_level_$level").apply()
+    }
+
+    // --- Feature 3: User Opt-In Optional Monitored Apps ---
+    fun getOptedInOptionalPackages(): Set<String> {
+        val raw = prefs.getStringSet(KEY_OPTED_IN_OPTIONAL_APPS, emptySet()) ?: emptySet()
+        return raw.toSet()
+    }
+
+    fun setOptionalPackageRestricted(packageName: String, restricted: Boolean) {
+        val current = getOptedInOptionalPackages().toMutableSet()
+        if (restricted) {
+            current.add(packageName)
+        } else {
+            current.remove(packageName)
+        }
+        prefs.edit().putStringSet(KEY_OPTED_IN_OPTIONAL_APPS, current).apply()
+        notifyDataChanged()
+    }
+
+    // --- Feature 2A: Scheduled Focus / Bedtime Blackout ---
+    fun getFocusSchedule(): FocusScheduleConfig {
+        val jsonStr = prefs.getString(KEY_FOCUS_SCHEDULE_JSON, null) ?: return FocusScheduleConfig()
+        return try {
+            val obj = JSONObject(jsonStr)
+            FocusScheduleConfig(
+                enabled = obj.optBoolean("enabled", false),
+                startMinuteOfDay = obj.optInt("startMinuteOfDay", 22 * 60 + 30),
+                endMinuteOfDay = obj.optInt("endMinuteOfDay", 6 * 60 + 30),
+                label = obj.optString("label", "Bedtime Focus Lock")
+            )
+        } catch (_: Exception) {
+            FocusScheduleConfig()
+        }
+    }
+
+    fun saveFocusSchedule(config: FocusScheduleConfig) {
+        val obj = JSONObject().apply {
+            put("enabled", config.enabled)
+            put("startMinuteOfDay", config.startMinuteOfDay)
+            put("endMinuteOfDay", config.endMinuteOfDay)
+            put("label", config.label)
+        }
+        prefs.edit().putString(KEY_FOCUS_SCHEDULE_JSON, obj.toString()).apply()
+        notifyDataChanged()
+    }
+
+    // --- Feature 2B: Remote Admin Instant Freeze Override ---
+    fun saveUserFreezeState(state: RemoteFreezeState) {
+        val map = getAllUserFreezeStates().toMutableMap()
+        map[state.userId] = state
+        val root = JSONObject()
+        map.forEach { (uid, st) ->
+            root.put(uid, JSONObject().apply {
+                put("userId", st.userId)
+                put("isFrozen", st.isFrozen)
+                put("reason", st.reason ?: "")
+                put("updatedAtEpochMs", st.updatedAtEpochMs)
+            })
+        }
+        prefs.edit().putString(KEY_USER_FREEZE_STATES_JSON, root.toString()).apply()
+        notifyDataChanged()
+    }
+
+    fun getUserFreezeState(userId: String): RemoteFreezeState? = getAllUserFreezeStates()[userId]
+
+    fun getAllUserFreezeStates(): Map<String, RemoteFreezeState> {
+        val jsonStr = prefs.getString(KEY_USER_FREEZE_STATES_JSON, null) ?: return emptyMap()
+        val res = mutableMapOf<String, RemoteFreezeState>()
+        try {
+            val root = JSONObject(jsonStr)
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val uid = keys.next()
+                val obj = root.getJSONObject(uid)
+                res[uid] = RemoteFreezeState(
+                    userId = obj.getString("userId"),
+                    isFrozen = obj.optBoolean("isFrozen", false),
+                    reason = obj.optString("reason").takeIf { it.isNotEmpty() },
+                    updatedAtEpochMs = obj.optLong("updatedAtEpochMs", 0L)
+                )
+            }
+        } catch (_: Exception) {}
+        return res
+    }
+
+    // --- Feature 1: Real Daily Usage History Snapshots (dateKey -> Pair(usedMin, limitMin)) ---
+    fun saveDailyUsageSnapshot(dateKey: String, usedMinutes: Int, limitMinutes: Int) {
+        val all = getAllDailyUsageSnapshots().toMutableMap()
+        val prev = all[dateKey]
+        val finalUsed = if (prev != null) maxOf(prev.first, usedMinutes) else usedMinutes
+        all[dateKey] = finalUsed to limitMinutes
+        val root = JSONObject()
+        // Retain up to 30 most recent days
+        all.entries.sortedByDescending { it.key }.take(30).forEach { (key, pair) ->
+            root.put(key, JSONObject().apply {
+                put("used", pair.first)
+                put("limit", pair.second)
+            })
+        }
+        prefs.edit().putString(KEY_DAILY_USAGE_SNAPSHOTS_JSON, root.toString()).apply()
+    }
+
+    fun getAllDailyUsageSnapshots(): Map<String, Pair<Int, Int>> {
+        val jsonStr = prefs.getString(KEY_DAILY_USAGE_SNAPSHOTS_JSON, null) ?: return emptyMap()
+        val res = mutableMapOf<String, Pair<Int, Int>>()
+        try {
+            val root = JSONObject(jsonStr)
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val dateKey = keys.next()
+                val obj = root.getJSONObject(dateKey)
+                res[dateKey] = obj.optInt("used", 0) to obj.optInt("limit", 30)
+            }
+        } catch (_: Exception) {}
+        return res
     }
 
     // --- Cosmos Seed ---

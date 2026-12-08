@@ -1,23 +1,36 @@
 package com.limitcrosses.app.ui.screens
 
+import android.graphics.ImageDecoder
+import android.os.Build
+import android.provider.MediaStore
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import com.limitcrosses.app.R
+import com.limitcrosses.app.core.security.QrCodeHelper
 import com.limitcrosses.app.ui.theme.*
 import com.limitcrosses.app.ui.viewmodel.AuthViewModel
 
@@ -29,7 +42,46 @@ fun InviteAcceptanceScreen(
     onInviteValidated: (String) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
     var inviteCodeInput by remember { mutableStateOf("") }
+
+    val qrCameraLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val raw = result.contents
+        if (!raw.isNullOrBlank()) {
+            val extracted = QrCodeHelper.extractInviteCodeFromScan(raw)
+            inviteCodeInput = extracted
+            viewModel.clearMessages()
+            Toast.makeText(context, "Scanned invite code: $extracted", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val qrGalleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val decoded = try {
+                val bmp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val src = ImageDecoder.createSource(context.contentResolver, uri)
+                    ImageDecoder.decodeBitmap(src) { decoder, _, _ ->
+                        decoder.isMutableRequired = true
+                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+                }
+                QrCodeHelper.decodeQrFromBitmap(bmp)
+            } catch (_: Exception) {
+                null
+            }
+            if (!decoded.isNullOrBlank()) {
+                val extracted = QrCodeHelper.extractInviteCodeFromScan(decoded)
+                inviteCodeInput = extracted
+                viewModel.clearMessages()
+                Toast.makeText(context, "Invite code read from image: $extracted", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "No valid QR code found in selected image.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     Scaffold(
         containerColor = CosmicBackground,
@@ -38,7 +90,7 @@ fun InviteAcceptanceScreen(
                 title = { Text(stringResource(R.string.auth_title_invite), color = CosmicTextPrimary) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.action_back), tint = CosmicTextPrimary)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back), tint = CosmicTextPrimary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = CosmicBackground)
@@ -131,7 +183,47 @@ fun InviteAcceptanceScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // QR Code Scan Options (Camera Viewfinder + Gallery Screenshot)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        val opts = ScanOptions().apply {
+                            setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                            setPrompt("Scan Limit Crosses Admin Invite QR")
+                            setBeepEnabled(false)
+                            setOrientationLocked(false)
+                        }
+                        qrCameraLauncher.launch(opts)
+                    },
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, CosmicSecondary),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicSecondary)
+                ) {
+                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Scan QR", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+
+                OutlinedButton(
+                    onClick = { qrGalleryLauncher.launch("image/*") },
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, CosmicCardBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicTextPrimary)
+                ) {
+                    Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("QR from Gallery", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
 
             Button(
                 onClick = {

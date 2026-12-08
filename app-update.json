@@ -1,8 +1,8 @@
 {
-  "versionName": "2.2.1",
-  "versionCode": 15,
-  "apkUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.2.1/LimitCrosses-release.apk",
-  "releaseNotes": "Release v2.2.1:\n• Fixed cross-device Admin Freeze synchronization using redundant Cloud Sync mirrors (ntfy.envs.net + ntfy.sh), userEmail matching, and 5-second active enforcement.\n• Major Battery Saver overhaul: paused background monitoring when screen is off, incremental UsageEvents caching, change-only snapshot/widget updates, and UI-visibility-aware polling.\n• Friendlier lock screen & overlay messages when paused by Admin or Focus Schedule.\n• Includes all 10 switchable UI themes & v2.1 features.",
-  "releaseUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/tag/v2.2.1",
-  "apkSizeBytes": 18042123
+  "versionName": "2.2.2",
+  "versionCode": 16,
+  "apkUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.2.2/LimitCrosses-release.apk",
+  "releaseNotes": "Release v2.2.2:\n• New Photorealistic Theme #11: Godzilla vs Kong KO — full-screen Godzilla slap storm backdrop, 2.5s slap-to-knockout launch cinema, and full-screen sleeping Kong blackout lock screen.\n• Updated Lock Screen & Overlay messaging when paused by Admin or Focus Schedule.\n• Interactive Dual-Device Admin/User simulator preview with live Change Limit slider and Request Unfreeze flow.\n• Includes redundant cross-device Freeze sync (ntfy.envs.net + ntfy.sh), battery optimizations, and 11 UI themes.",
+  "releaseUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/tag/v2.2.2",
+  "apkSizeBytes": 19710343
 }

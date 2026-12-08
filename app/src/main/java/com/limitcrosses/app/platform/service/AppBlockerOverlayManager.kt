@@ -104,13 +104,44 @@ object AppBlockerOverlayManager {
             isFocusable = true
         }
 
+        val isKaijuTheme = com.limitcrosses.app.data.local.LocalDataStorage(context)
+            .getAppUiStyle()
+            .equals("KAIJU_CLASH", ignoreCase = true)
+
+        if (isKaijuTheme) {
+            val sleepBackdrop = ImageView(context).apply {
+                setImageResource(com.limitcrosses.app.R.drawable.kaiju_kong_sleep)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            }
+            root.addView(
+                sleepBackdrop,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            val darkScrim = View(context).apply {
+                setBackgroundColor(Color.parseColor("#9904070D"))
+            }
+            root.addView(
+                darkScrim,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             val bg = GradientDrawable().apply {
-                setColor(Color.parseColor("#FF1E2438"))
+                setColor(Color.parseColor(if (isKaijuTheme) "#CC0E1624" else "#FF1E2438"))
                 cornerRadius = dpToPx(context, 24f)
-                setStroke(dpToPx(context, 2f).toInt(), Color.parseColor("#FFFF5252")) // Cosmic Danger border
+                setStroke(
+                    dpToPx(context, 2f).toInt(),
+                    Color.parseColor(if (isKaijuTheme) "#FF00E5FF" else "#FFFF5252")
+                )
             }
             background = bg
             val pad = dpToPx(context, 24f).toInt()

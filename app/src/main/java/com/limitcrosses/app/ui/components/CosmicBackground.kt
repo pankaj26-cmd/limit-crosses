@@ -428,6 +428,40 @@ fun CosmicBackgroundContainer(
                     )
                 }
             }
+
+            AppUiStyle.KAIJU_CLASH -> {
+                // Full-screen photorealistic Godzilla Slap storm scene with atmospheric vignette scrim
+                Image(
+                    painter = painterResource(id = R.drawable.kaiju_clash_slap),
+                    contentDescription = "Godzilla vs Kong Clash Backdrop",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xFF04070D).copy(alpha = 0.62f),
+                                    Color(0xFF060B14).copy(alpha = 0.38f),
+                                    Color(0xFF04070D).copy(alpha = 0.78f)
+                                )
+                            )
+                        )
+                )
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    // Subtle storm rain & electric-cyan spore embers
+                    val emberCol = primaryCol.copy(alpha = 0.35f * twinkleFactor)
+                    stars.take(18).forEach { p ->
+                        drawCircle(
+                            color = emberCol,
+                            radius = p.radius * 1.4f,
+                            center = Offset(p.normX * size.width, p.normY * size.height)
+                        )
+                    }
+                }
+            }
         }
 
         // Foreground UI Content inside the styled container

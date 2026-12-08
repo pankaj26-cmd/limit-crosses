@@ -2,6 +2,7 @@ package com.limitcrosses.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,12 +22,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.limitcrosses.app.R
 import com.limitcrosses.app.ui.theme.AppUiStyle
 import com.limitcrosses.app.ui.theme.LocalIsDarkTheme
 import com.limitcrosses.app.ui.theme.LocalUiStyle
@@ -43,6 +47,7 @@ fun styleCornerRadius(style: AppUiStyle): Dp = when (style) {
     AppUiStyle.E_INK_PAPER -> 0.dp
     AppUiStyle.NEUMORPHIC -> 28.dp
     AppUiStyle.AURORA_WAVE -> 22.dp
+    AppUiStyle.KAIJU_CLASH -> 16.dp
 }
 
 /**
@@ -205,7 +210,23 @@ fun UiStylePreviewCard(
                             drawRoundRect(cCol, Offset(0f, h * 0.62f), Size(w * 0.46f, h * 0.30f), CornerRadius(14f))
                             drawRoundRect(sCol.copy(alpha = 0.30f), Offset(w * 0.52f, h * 0.62f), Size(w * 0.48f, h * 0.30f), CornerRadius(14f))
                         }
+
+                        AppUiStyle.KAIJU_CLASH -> {
+                            // Atomic spine glow spikes + shockwave ring silhouette
+                            drawCircle(pCol.copy(alpha = 0.28f), radius = h * 0.36f, center = Offset(w * 0.52f, h * 0.46f))
+                            drawCircle(pCol, radius = h * 0.24f, center = Offset(w * 0.52f, h * 0.46f), style = Stroke(3f))
+                            drawLine(sCol, Offset(w * 0.14f, h * 0.68f), Offset(w * 0.48f, h * 0.40f), strokeWidth = 4f)
+                            drawLine(pCol, Offset(w * 0.52f, h * 0.14f), Offset(w * 0.52f, h * 0.78f), strokeWidth = 2f)
+                        }
                     }
+                }
+                if (style == AppUiStyle.KAIJU_CLASH) {
+                    Image(
+                        painter = painterResource(id = R.drawable.kaiju_clash_slap),
+                        contentDescription = style.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
 

@@ -1,6 +1,7 @@
 package com.limitcrosses.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -16,8 +17,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -50,7 +53,8 @@ fun LimitReachedScreen(
     val resetTimerStr by dashboardViewModel.resetTimeFormatted.collectAsState()
     val activeBonusMinutes by dashboardViewModel.activeBonusMinutes.collectAsState()
     val pendingRequestMinutes by dashboardViewModel.pendingRequestMinutes.collectAsState()
-    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val currentUiStyle = LocalUiStyle.current
     var showLogoutDialog by remember { mutableStateOf(false) }
 
     val limitMin = usageReport?.dailyLimitMinutes ?: 30
@@ -61,6 +65,8 @@ fun LimitReachedScreen(
     val isFrozenByAdmin = usageReport?.isFrozenByAdmin == true
     val isFocusScheduleActive = usageReport?.isFocusScheduleActive == true
     val isLimitCurrentlyReached = usageReport?.isLimitReached ?: true
+    val useKaijuSleepBackdrop = currentUiStyle == AppUiStyle.KAIJU_CLASH &&
+        (isLimitCurrentlyReached || isFrozenByAdmin || isFocusScheduleActive)
     val isExhausted = isLimitCurrentlyReached || remainingSeconds <= 0L
     // Only show "Extended" if the user exhausted their base limit and is genuinely in the admin-granted bonus window
     val baseLimitMin = (limitMin - activeBonusMinutes).coerceAtLeast(0)
@@ -100,53 +106,78 @@ fun LimitReachedScreen(
     )
     val displayApps = if (!usageReport?.apps.isNullOrEmpty()) usageReport!!.apps else defaultMonitoredApps
 
-    Scaffold(
-        containerColor = CosmicBackground,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = when {
-                            isFrozenByAdmin -> "Apps Paused by Admin"
-                            isFocusScheduleActive -> "Focus Schedule Active"
-                            hasActiveAdminExtension -> "Time Extended"
-                            isWithinRegularAllowance -> "Screen Time Active"
-                            else -> "Limit Enforced"
-                        },
-                        fontWeight = FontWeight.Bold,
-                        color = CosmicTextPrimary,
-                        fontSize = 18.sp
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (useKaijuSleepBackdrop) {
+            Image(
+                painter = painterResource(id = R.drawable.kaiju_kong_sleep),
+                contentDescription = "Kong Knocked Down Asleep",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF04070D).copy(alpha = 0.70f),
+                                Color(0xFF060B14).copy(alpha = 0.54f),
+                                Color(0xFF04070D).copy(alpha = 0.88f)
+                            )
+                        )
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBackToDashboard) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Return to Dashboard",
-                            tint = CosmicTextPrimary
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { dashboardViewModel.manualRefresh() }) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = stringResource(R.string.action_refresh),
-                            tint = CosmicTextPrimary
-                        )
-                    }
-                    IconButton(onClick = { showLogoutDialog = true }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                            contentDescription = stringResource(R.string.action_logout),
-                            tint = CosmicDanger
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = CosmicBackground)
             )
         }
-    ) { paddingValues ->
+
+        Scaffold(
+            containerColor = if (useKaijuSleepBackdrop) Color.Transparent else CosmicBackground,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = when {
+                                isFrozenByAdmin -> "Apps Paused by Admin"
+                                isFocusScheduleActive -> "Focus Schedule Active"
+                                hasActiveAdminExtension -> "Time Extended"
+                                isWithinRegularAllowance -> "Screen Time Active"
+                                else -> "Limit Enforced"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            color = CosmicTextPrimary,
+                            fontSize = 18.sp
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBackToDashboard) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Return to Dashboard",
+                                tint = CosmicTextPrimary
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { dashboardViewModel.manualRefresh() }) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = stringResource(R.string.action_refresh),
+                                tint = CosmicTextPrimary
+                            )
+                        }
+                        IconButton(onClick = { showLogoutDialog = true }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                contentDescription = stringResource(R.string.action_logout),
+                                tint = CosmicDanger
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (useKaijuSleepBackdrop) Color.Transparent else CosmicBackground
+                    )
+                )
+            }
+        ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -227,6 +258,8 @@ fun LimitReachedScreen(
 
             Text(
                 text = when {
+                    isFrozenByAdmin -> "Your Administrator has temporarily paused your social apps. They will reopen automatically as soon as your Admin taps Unfreeze."
+                    isFocusScheduleActive -> "Your scheduled Focus / Bedtime lock is active right now. Social apps will unlock automatically when your quiet window finishes."
                     hasActiveAdminExtension -> "Your Administrator has approved +$activeBonusMinutes min extra allowance today. You can now use Facebook, Instagram, and Snapchat."
                     isWithinRegularAllowance -> "You have $remainingMin minutes of daily screen time remaining today for Facebook, Instagram, and Snapchat."
                     else -> stringResource(R.string.limit_reached_desc)
@@ -568,6 +601,7 @@ fun LimitReachedScreen(
             containerColor = CosmicCard,
             shape = RoundedCornerShape(16.dp)
         )
+    }
     }
 }
 

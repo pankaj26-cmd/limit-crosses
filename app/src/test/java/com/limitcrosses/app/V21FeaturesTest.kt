@@ -86,13 +86,14 @@ class V21FeaturesTest {
     }
 
     @Test
-    fun `all 10 app ui styles resolve round-trip via id`() {
-        assertEquals(10, AppUiStyle.entries.size)
+    fun `all 11 app ui styles resolve round-trip via id`() {
+        assertEquals(11, AppUiStyle.entries.size)
         AppUiStyle.entries.forEach { style ->
             assertEquals(style, AppUiStyle.fromId(style.id))
             assertTrue(style.title.isNotBlank())
             assertTrue(style.badge.isNotBlank())
         }
+        assertEquals(AppUiStyle.KAIJU_CLASH, AppUiStyle.fromId("KAIJU_CLASH"))
         assertEquals(AppUiStyle.BENTO, AppUiStyle.fromId("UNKNOWN_STYLE"))
     }
 }

@@ -170,8 +170,8 @@ fun DashboardScreen(
         bottomBar = {
             if (currentUiStyle != AppUiStyle.SPATIAL) {
                 Surface(
-                    color = if (currentUiStyle == AppUiStyle.ZEN || currentUiStyle == AppUiStyle.NOTHING_OS) {
-                        CosmicSurface.copy(alpha = 0.94f)
+                    color = if (currentUiStyle == AppUiStyle.ZEN || currentUiStyle == AppUiStyle.NOTHING_OS || currentUiStyle == AppUiStyle.KAIJU_CLASH) {
+                        CosmicSurface.copy(alpha = 0.88f)
                     } else {
                         CosmicSurface
                     },

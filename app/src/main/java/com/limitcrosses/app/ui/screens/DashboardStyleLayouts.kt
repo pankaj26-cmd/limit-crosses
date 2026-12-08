@@ -300,6 +300,20 @@ fun StyledDashboardBody(
                 onNavigateToPermissions = onNavigateToPermissions,
                 onNavigateToAbout = onNavigateToAbout
             )
+
+            AppUiStyle.KAIJU_CLASH -> KaijuClashDashboardContent(
+                apps = apps,
+                limitMin = limitMin,
+                totalUsedMin = totalUsedMin,
+                remainingMin = remainingMin,
+                resetTimerStr = resetTimerStr,
+                isTrackingActive = isTrackingActive,
+                onNavigateToUsage = onNavigateToUsage,
+                onNavigateToPuzzles = onNavigateToPuzzles,
+                onNavigateToCosmos = onNavigateToCosmos,
+                onNavigateToPermissions = onNavigateToPermissions,
+                onNavigateToAbout = onNavigateToAbout
+            )
         }
 
         if (report?.isLimitReached == true) {
@@ -1838,5 +1852,143 @@ private fun AuroraWaveDashboardContent(
     }
     TextButton(onClick = onNavigateToAbout, modifier = Modifier.fillMaxWidth()) {
         Text("Check Updates & Share APK →", color = CosmicTextMuted, fontSize = 11.sp)
+    }
+}
+
+// =========================================================================
+// 11. GODZILLA VS KONG KO (KAIJU_CLASH): Full-Screen Realistic Storm Glass HUD
+// =========================================================================
+@Composable
+private fun KaijuClashDashboardContent(
+    apps: List<AppUsageInfo>,
+    limitMin: Int,
+    totalUsedMin: Int,
+    remainingMin: Int,
+    resetTimerStr: String,
+    isTrackingActive: Boolean,
+    onNavigateToUsage: () -> Unit,
+    onNavigateToPuzzles: () -> Unit,
+    onNavigateToCosmos: () -> Unit,
+    onNavigateToPermissions: () -> Unit,
+    onNavigateToAbout: () -> Unit
+) {
+    val remFrac = if (limitMin > 0) (remainingMin.toFloat() / limitMin.toFloat()).coerceIn(0f, 1f) else 0f
+
+    // Spacer so full-screen Godzilla Slap art shows cleanly in upper viewport
+    Spacer(modifier = Modifier.height(68.dp))
+
+    // Translucent Obsidian Storm HUD Card
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable { onNavigateToUsage() },
+        shape = RoundedCornerShape(16.dp),
+        color = CosmicCard.copy(alpha = 0.78f),
+        border = BorderStroke(1.2.dp, CosmicPrimary.copy(alpha = 0.65f))
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "TITAN BOUNDARY • ATOMIC SHIELD",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.2.sp,
+                    color = CosmicPrimary
+                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (isTrackingActive) CosmicPrimary.copy(alpha = 0.2f) else CosmicDanger.copy(alpha = 0.24f),
+                    modifier = Modifier.clickable { onNavigateToPermissions() }
+                ) {
+                    Text(
+                        text = if (isTrackingActive) "SHIELD ARMED" else "ARM GUARD",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isTrackingActive) CosmicPrimary else CosmicDanger,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column {
+                    Text("${remainingMin}m left", fontSize = 36.sp, fontWeight = FontWeight.Black, color = Color.White)
+                    Text("${totalUsedMin}m spent of ${limitMin}m • Kong sleeps at 0m", fontSize = 11.sp, color = CosmicSecondary, fontWeight = FontWeight.Bold)
+                }
+                Text("Reset ${resetTimerStr.ifBlank { "12:00 AM" }}", fontSize = 11.sp, color = CosmicTextSecondary)
+            }
+
+            LinearProgressIndicator(
+                progress = { remFrac },
+                modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                color = if (remainingMin <= 5) CosmicDanger else CosmicPrimary,
+                trackColor = Color.White.copy(alpha = 0.16f)
+            )
+        }
+    }
+
+    // Translucent Storm App Cards
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        apps.forEach { app ->
+            val frac = if (limitMin > 0) (app.usageSeconds.toFloat() / (limitMin * 60f)).coerceIn(0f, 1f) else 0f
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = CosmicSurface.copy(alpha = 0.80f),
+                border = BorderStroke(1.dp, CosmicCardBorder.copy(alpha = 0.7f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(app.displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
+                        Spacer(modifier = Modifier.height(5.dp))
+                        LinearProgressIndicator(
+                            progress = { frac },
+                            modifier = Modifier.fillMaxWidth(0.82f).height(4.dp).clip(CircleShape),
+                            color = CosmicSecondary,
+                            trackColor = Color.White.copy(alpha = 0.15f)
+                        )
+                    }
+                    Text(
+                        text = formatAppDuration(app.usageSeconds),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.sp,
+                        color = CosmicPrimary
+                    )
+                }
+            }
+        }
+    }
+
+    // Battle Action Row
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = onNavigateToPuzzles,
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = CosmicPrimary)
+        ) {
+            Text("Puzzles +Time", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = Color(0xFF04141C))
+        }
+        OutlinedButton(
+            onClick = onNavigateToCosmos,
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, CosmicSecondary)
+        ) {
+            Text("Cosmos Archive", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = CosmicSecondary)
+        }
+    }
+    TextButton(onClick = onNavigateToAbout, modifier = Modifier.fillMaxWidth()) {
+        Text("Updates & Share APK →", color = CosmicTextSecondary, fontSize = 11.sp)
     }
 }

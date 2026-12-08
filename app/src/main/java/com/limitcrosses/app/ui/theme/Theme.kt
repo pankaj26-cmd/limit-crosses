@@ -92,6 +92,12 @@ enum class AppUiStyle(
         title = "Boreal Aurora Wave",
         badge = "Northern Flux",
         shortDesc = "Oscillating aurora horizon wave, split waterfall & shimmer"
+    ),
+    KAIJU_CLASH(
+        id = "KAIJU_CLASH",
+        title = "Godzilla vs Kong KO",
+        badge = "Titan KO",
+        shortDesc = "Full-screen Godzilla slap cinema & sleeping Kong blackout"
     );
 
     companion object {
@@ -465,6 +471,42 @@ fun colorSchemeForStyle(style: AppUiStyle, isDark: Boolean): ColorScheme {
                 onSurfaceVariant = Color(0xFF3F6170),
                 outline = Color(0xFFAED4D6),
                 error = Color(0xFFDC2626),
+                onError = Color.White
+            )
+        }
+
+        AppUiStyle.KAIJU_CLASH -> if (isDark) {
+            darkColorScheme(
+                primary = Color(0xFF00E5FF), // Godzilla Atomic Spine Cyan
+                onPrimary = Color(0xFF03141C),
+                secondary = Color(0xFFFF6B2C), // Volcanic Clash Ember
+                onSecondary = Color(0xFF210B03),
+                tertiary = Color(0xFF7DD3FC),
+                background = Color(0xFF070B12), // Deep Storm Skyline
+                onBackground = Color(0xFFF1F6FB),
+                surface = Color(0xD90E1624), // Translucent Storm Glass
+                onSurface = Color(0xFFF1F6FB),
+                surfaceVariant = Color(0xCC162235),
+                onSurfaceVariant = Color(0xFFB5C7DB),
+                outline = Color(0xFF2C4466),
+                error = Color(0xFFFF4D4F),
+                onError = Color.White
+            )
+        } else {
+            lightColorScheme(
+                primary = Color(0xFF0284C7),
+                onPrimary = Color.White,
+                secondary = Color(0xFFEA580C),
+                onSecondary = Color.White,
+                tertiary = Color(0xFF0369A1),
+                background = Color(0xFF0F1726), // Keep atmospheric storm canvas for photo legibility
+                onBackground = Color(0xFFF1F6FB),
+                surface = Color(0xE0182235),
+                onSurface = Color(0xFFF1F6FB),
+                surfaceVariant = Color(0xCC223048),
+                onSurfaceVariant = Color(0xFFC2D1E3),
+                outline = Color(0xFF3E567B),
+                error = Color(0xFFEF4444),
                 onError = Color.White
             )
         }

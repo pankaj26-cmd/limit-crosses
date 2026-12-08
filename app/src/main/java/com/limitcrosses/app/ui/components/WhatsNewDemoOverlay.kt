@@ -79,8 +79,8 @@ fun WhatsNewDemoScreen(
             ),
             DemoFeatureSlide(
                 badge = "THEMES & ADMIN BONUS • 6 OF 6",
-                title = "10 Switchable UIs & Up to 2h Admin Extensions",
-                description = "Pick Nothing OS Glyph, Arcade 8-Bit, E-Ink Kindle, Liquid Pastel Clay, Boreal Aurora Wave, Bento, Spatial, Zen, Cockpit, or Swiss Matrix with paired 2.5s animations.",
+                title = "11 Switchable UIs + Realistic Godzilla vs Kong KO",
+                description = "Includes full-screen Godzilla Slap & sleeping Kong blackout theme alongside Nothing OS Glyph, Arcade 8-Bit, E-Ink Kindle, Liquid Clay, Boreal Aurora, Bento, Spatial, Zen, Cockpit, and Swiss.",
                 howItWorks = "Try switching live themes or simulating an Admin bonus below right now!",
                 icon = Icons.Default.Palette
             )

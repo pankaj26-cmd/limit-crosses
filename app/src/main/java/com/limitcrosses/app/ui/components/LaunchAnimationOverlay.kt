@@ -2,6 +2,7 @@ package com.limitcrosses.app.ui.components
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,11 +23,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limitcrosses.app.BuildConfig
+import com.limitcrosses.app.R
 import com.limitcrosses.app.ui.theme.AppUiStyle
 import kotlinx.coroutines.delay
 import kotlin.math.cos
@@ -75,12 +80,62 @@ fun LaunchAnimationOverlay(
         modifier = Modifier
             .fillMaxSize()
             .alpha(exitAlpha.value)
-            .background(bgCol)
-            .padding(28.dp),
+            .background(bgCol),
         contentAlignment = Alignment.Center
     ) {
+        if (uiStyle == AppUiStyle.KAIJU_CLASH) {
+            // Full-screen photorealistic Godzilla Slap -> Kong Knocked Out Sleeping sequence!
+            val slapAlpha = if (p < 0.52f) 1f else (1f - ((p - 0.52f) / 0.22f)).coerceIn(0f, 1f)
+            val sleepAlpha = if (p < 0.48f) 0f else ((p - 0.48f) / 0.26f).coerceIn(0f, 1f)
+            val impactShake = if (p in 0.34f..0.52f) sin((p - 0.34f) * 95f) * 18f else 0f
+            val shockFlash = if (p in 0.36f..0.48f) (1f - (kotlin.math.abs(p - 0.42f) / 0.06f)).coerceIn(0f, 0.55f) else 0f
+
+            Image(
+                painter = painterResource(id = R.drawable.kaiju_clash_slap),
+                contentDescription = "Godzilla Slap",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(
+                        scaleX = 1.04f + 0.10f * p,
+                        scaleY = 1.04f + 0.10f * p,
+                        translationX = impactShake,
+                        translationY = impactShake * 0.4f,
+                        alpha = slapAlpha
+                    )
+            )
+            Image(
+                painter = painterResource(id = R.drawable.kaiju_kong_sleep),
+                contentDescription = "Kong Knocked Down Asleep",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(
+                        scaleX = 1.02f + 0.04f * (1f - sleepAlpha),
+                        scaleY = 1.02f + 0.04f * (1f - sleepAlpha),
+                        alpha = sleepAlpha
+                    )
+            )
+            if (shockFlash > 0f) {
+                Box(modifier = Modifier.fillMaxSize().background(Color(0xFF00E5FF).copy(alpha = shockFlash)))
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF04070D).copy(alpha = 0.62f),
+                                Color.Transparent,
+                                Color(0xFF04070D).copy(alpha = 0.78f)
+                            )
+                        )
+                    )
+            )
+        }
+
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -94,6 +149,7 @@ fun LaunchAnimationOverlay(
                     AppUiStyle.E_INK_PAPER -> "DAILY EDITION • VOL. II"
                     AppUiStyle.NEUMORPHIC -> "SOFT CLAY STUDIO"
                     AppUiStyle.AURORA_WAVE -> "BOREAL FLUX // 66°N"
+                    AppUiStyle.KAIJU_CLASH -> if (p < 0.52f) "GODZILLA IMPACT • CLASH" else "TITAN KNOCKOUT • LIGHTS OUT"
                     else -> uiStyle.title.uppercase()
                 },
                 fontSize = 11.sp,
@@ -343,6 +399,22 @@ fun LaunchAnimationOverlay(
                                     style = Stroke(width = 7f, cap = StrokeCap.Round)
                                 )
                             }
+                        }
+
+                        AppUiStyle.KAIJU_CLASH -> {
+                            // Atomic impact shockwave rings over full-bleed Godzilla vs Kong background
+                            val shockR = (w * 0.14f) + (w * 0.34f) * p
+                            drawCircle(
+                                color = primaryCol.copy(alpha = (1f - p * 0.6f).coerceIn(0f, 1f)),
+                                radius = shockR,
+                                center = Offset(cx, cy),
+                                style = Stroke(width = 5f)
+                            )
+                            drawCircle(
+                                color = secondaryCol.copy(alpha = 0.7f),
+                                radius = w * 0.10f * (1f - p * 0.35f),
+                                center = Offset(cx, cy)
+                            )
                         }
                     }
                 }

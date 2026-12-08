@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Limit Crosses — Dual-Device Admin & User Preview</title>
+<style>
+  :root {
+    --bg: #0b0f1c;
+    --surface: #13192b;
+    --card: #192138;
+    --border: #2a3558;
+    --primary: #6366f1;
+    --secondary: #22d3ee;
+    --success: #10b981;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --radius: 18px;
+    --font: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font);
+    background: radial-gradient(circle at top left, #151c36, #060911 65%);
+    color: #f8fafc;
+    min-height: 100vh;
+    padding: 24px 16px 40px;
+  }
+  .header {
+    max-width: 1100px;
+    margin: 0 auto 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .header h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
+  .header p { font-size: 13px; color: #94a3b8; margin-top: 2px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  select, .pill-btn {
+    background: #172038;
+    color: #f8fafc;
+    border: 1px solid #2e3b63;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .pill-btn:hover { border-color: #6366f1; }
+
+  .stage {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 220px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .stage { grid-template-columns: 1fr; justify-items: center; }
+  }
+
+  .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+  .device-badge {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(99,102,241,0.16);
+    border: 1px solid rgba(99,102,241,0.4);
+    color: #a5b4fc;
+  }
+  .device-badge.user-b {
+    background: rgba(16,185,129,0.14);
+    border-color: rgba(16,185,129,0.4);
+    color: #6ee7b7;
+  }
+
+  .phone {
+    width: 348px;
+    min-height: 676px;
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 40px;
+    border: 6px solid #252c44;
+    box-shadow: 0 28px 70px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.06);
+    padding: 16px 16px 20px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: background .25s ease, color .25s ease;
+  }
+  .statusbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    padding: 0 6px;
+  }
+  .notch { width: 78px; height: 14px; background: #04060c; border-radius: 999px; margin: 0 auto; }
+  .appbar { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; }
+  .appbar-title { font-size: 16px; font-weight: 800; color: var(--text); }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    font-size: 11px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab { padding: 8px 4px; color: var(--muted); font-weight: 600; }
+  .tab.active { color: var(--primary); border-bottom: 2px solid var(--primary); font-weight: 800; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .badge { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.4px; }
+  .badge-frozen { background: rgba(239,68,68,0.22); color: #f87171; border: 1px solid rgba(239,68,68,0.5); }
+  .badge-active { background: rgba(34,211,238,0.16); color: var(--secondary); }
+  .badge-ok { background: rgba(16,185,129,0.16); color: var(--success); }
+  .badge-warn { background: rgba(245,158,11,0.18); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); }
+
+  .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .mini-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    text-align: center;
+  }
+  .mini-card .lbl { font-size: 10px; font-weight: 700; }
+  .mini-card .val { font-size: 13px; font-weight: 800; margin-top: 2px; }
+
+  .progress-bg { height: 6px; border-radius: 99px; background: var(--border); overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; background: var(--primary); transition: width .35s ease; }
+
+  .btn {
+    border: none;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    width: 100%;
+    transition: transform .1s ease, opacity .15s ease;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.6; cursor: default; }
+  .btn-freeze { background: transparent; color: #f87171; border: 1.5px solid #ef4444; }
+  .btn-unfreeze { background: #10b981; color: #04130d; }
+  .btn-extend { background: #10b981; color: #04130d; }
+  .btn-cap { background: transparent; color: var(--secondary); border: 1px solid var(--secondary); }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-ig { background: linear-gradient(135deg, #f58529, #dd2a7b, #8134af); color: #fff; }
+
+  .reason-input {
+    width: 100%;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px;
+    padding: 9px 11px;
+    color: #fff;
+    font-size: 12px;
+    outline: none;
+  }
+  .reason-input:focus { border-color: var(--secondary); }
+
+  /* Center Status Bridge */
+  .bridge-col {
+    background: #10172b;
+    border: 1px solid #263354;
+    border-radius: 18px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 64px;
+  }
+  .bridge-col h3 { font-size: 12px; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.8px; }
+  .feed-box {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: #cbd5e1;
+    background: #070b15;
+    border: 1px solid #1e2942;
+    border-radius: 12px;
+    padding: 10px;
+    max-height: 260px;
+    overflow-y: auto;
+  }
+  .feed-item { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px dashed #1e2942; }
+  .feed-time { color: #38bdf8; font-weight: 700; font-size: 10.5px; }
+
+  .overlay-lock {
+    position: absolute;
+    inset: 42px 0 0 0;
+    background: rgba(9, 12, 22, 0.96);
+    backdrop-filter: blur(8px);
+    padding: 24px 20px;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 12px;
+    z-index: 20;
+    animation: popIn .22s ease-out;
+  }
+  .overlay-lock.visible { display: flex; }
+  .ig-mock {
+    background: #161822;
+    border: 1px solid #2c3147;
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .admin-request-alert {
+    background: rgba(245,158,11,0.12);
+    border: 1px solid rgba(245,158,11,0.45);
+    border-radius: 14px;
+    padding: 12px;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .admin-request-alert.visible { display: flex; }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>Limit Crosses — Dual-Device Admin &amp; User Preview</h1>
+    <p>Try tapping <strong>Freeze Now</strong> on the Admin Phone (left) and using <strong>Request Unfreeze</strong> on Mohit's Phone (right).</p>
+  </div>
+  <div class="controls">
+    <label for="themeSelect" style="font-size:12px;color:#94a3b8;">Theme:</label>
+    <select id="themeSelect" onchange="applyTheme(this.value)">
+      <option value="BENTO">Bento Chrono-Grid</option>
+      <option value="NOTHING_OS">Nothing OS Glyph</option>
+      <option value="RETRO_PIXEL">Arcade 8-Bit Quest</option>
+      <option value="E_INK_PAPER">E-Ink Kindle Journal</option>
+      <option value="NEUMORPHIC">Liquid Pastel Clay</option>
+      <option value="AURORA_WAVE">Boreal Aurora Wave</option>
+      <option value="SPATIAL">Spatial Horizon</option>
+      <option value="ZEN">Zen Mandala Sheet</option>
+      <option value="COCKPIT">Cyber Cockpit HUD</option>
+      <option value="SWISS">Swiss 45-Dot Matrix</option>
+    </select>
+    <button class="pill-btn" onclick="resetDemo()">Reset Demo</button>
+  </div>
+</div>
+
+<div class="stage">
+  <!-- DEVICE A: ADMIN CONSOLE -->
+  <div class="phone-wrap">
+    <div class="device-badge">Phone 1 • Admin Screen</div>
+    <div class="phone">
+      <div class="statusbar"><span>23:42</span><div class="notch"></div><span>4G+ 93%</span></div>
+      <div class="appbar">
+        <span class="appbar-title">← Administrator Console</span>
+        <span style="font-size:12px;color:var(--secondary);font-weight:700;">Live</span>
+      </div>
+      <div class="tabs">
+        <div class="tab">Invites</div>
+        <div class="tab active">Users &amp; Usage</div>
+        <div class="tab" id="adminReqTabLabel">Requests</div>
+        <div class="tab">Audit Log</div>
+      </div>
+
+      <!-- Incoming Unfreeze Request Notification Banner on Admin Phone -->
+      <div id="adminUnfreezeAlert" class="admin-request-alert">
+        <div class="row">
+          <span class="badge badge-warn">UNFREEZE REQUEST</span>
+          <span style="font-size:10px;color:#cbd5e1;">Just now</span>
+        </div>
+        <div style="font-size:12px;color:#f8fafc;">
+          <strong>Mohit Yadav</strong> asks to unfreeze:
+          <div id="adminRequestReasonText" style="color:#fde68a;margin-top:2px;font-style:italic;">"Finished my homework, please unfreeze."</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button class="btn btn-unfreeze" onclick="approveUnfreezeFromAdmin()">✓ Unfreeze Now</button>
+          <button class="btn btn-freeze" onclick="declineUnfreezeFromAdmin()">Keep Frozen</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <div style="font-weight:800;font-size:15px;">Mohit Yadav</div>
+            <div style="font-size:11px;color:var(--muted);">yadavmohitsm01@gmail.com</div>
+            <div style="font-size:10px;color:var(--secondary);font-weight:700;margin-top:2px;">Invite Code: LC-Y5KB-S542-XHBA</div>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <span id="adminFrozenPill" class="badge badge-frozen" style="display:none;">FROZEN</span>
+            <span class="badge badge-active">ACTIVE</span>
+          </div>
+        </div>
+
+        <div class="row" style="border-top:1px solid var(--border);padding-top:8px;font-size:11px;">
+          <div><div style="color:var(--muted);">Daily Limit</div><strong>45m</strong></div>
+          <div><div style="color:var(--secondary);">Bonus Given</div><strong id="adminBonusText" style="color:var(--secondary);">+0m</strong></div>
+          <div><div style="color:var(--text);">Total Today</div><strong id="adminCapText" style="color:var(--success);">45m</strong></div>
+        </div>
+
+        <div class="metric-grid">
+          <div class="mini-card"><div class="lbl" style="color:#60a5fa;">Facebook</div><div class="val">0m</div></div>
+          <div class="mini-card"><div class="lbl" style="color:#f472b6;">Instagram</div><div id="adminIgText" class="val">&lt;1m</div></div>
+          <div class="mini-card"><div class="lbl" style="color:#facc15;">Snapchat</div><div class="val">0m</div></div>
+        </div>
+
+        <div class="progress-bg"><div id="adminProgressBar" class="progress-fill" style="width:2%;"></div></div>
+        <div id="adminSummaryText" style="font-size:10.5px;color:var(--muted);">0m used out of 45m total (45m remaining)</div>
+
+        <div style="display:grid;grid-template-columns:1fr 1.25fr;gap:8px;">
+          <button class="btn btn-cap">Change Limit</button>
+          <button class="btn btn-extend" onclick="adminExtend60()">+ Give 1 Hour</button>
+        </div>
+
+        <button id="adminFreezeBtn" class="btn btn-freeze" onclick="toggleFreezeFromAdmin()">
+          ❄ Freeze Now (Instant Lock)
+        </button>
+      </div>
+
+      <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:auto;">
+        Changes sync automatically to Mohit's phone
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: LIVE ACTIVITY STREAM -->
+  <div class="bridge-col">
+    <h3>Live Activity</h3>
+    <div style="font-size:11.5px;color:#94a3b8;">
+      Both phones stay connected automatically — actions on one screen update the other within seconds.
+    </div>
+    <div id="activityFeed" class="feed-box">
+      <div class="feed-item">
+        <span class="feed-time">Just now</span><br/>
+        Mohit opened Instagram for his first minute today (44m remaining).
+      </div>
+    </div>
+    <button class="pill-btn" onclick="simulateUsingInstagram()">Use Instagram +1 min on User Phone</button>
+  </div>
+
+  <!-- DEVICE B: USER PHONE -->
+  <div class="phone-wrap">
+    <div class="device-badge user-b">Phone 2 • User Screen (Mohit Yadav)</div>
+    <div class="phone">
+      <div class="statusbar"><span>23:42</span><div class="notch"></div><span>Wi-Fi 88%</span></div>
+      <div class="appbar">
+        <span class="appbar-title">Limit Crosses</span>
+        <span id="userGuardBadge" class="badge badge-ok">ACTIVE</span>
+      </div>
+
+      <div class="ig-mock">
+        <div class="row">
+          <strong style="font-size:13px;color:#f472b6;">Instagram Session</strong>
+          <span class="badge badge-ok" style="font-size:9px;">OPEN</span>
+        </div>
+        <div style="font-size:11.5px;color:#cbd5e1;">
+          Mohit has used less than 1 minute so far today (<span id="userRemDetail">44m 18s</span> left).
+        </div>
+        <button class="btn btn-ig" onclick="tryOpenInstagram()">Open Instagram</button>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <div style="font-size:11px;color:var(--muted);">TIME LEFT TODAY</div>
+            <div id="userRemainingBig" style="font-size:32px;font-weight:900;color:var(--primary);">44m left</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:11px;color:var(--muted);">DAILY LIMIT</div>
+            <strong id="userCapLabel" style="font-size:16px;color:var(--success);">45m</strong>
+          </div>
+        </div>
+        <div class="progress-bg"><div id="userProgressBar" class="progress-fill" style="width:2%;"></div></div>
+        <div style="font-size:11px;color:var(--muted);">
+          Status Bar: <strong id="notifText" style="color:var(--text);">44m remaining • 3 apps protected</strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row"><strong style="font-size:12px;">Your Protected Apps</strong><span style="font-size:10px;color:var(--secondary);">3 Apps</span></div>
+        <div class="row" style="font-size:12px;"><span>Facebook</span><strong>0m</strong></div>
+        <div class="row" style="font-size:12px;"><span>Instagram</span><strong id="userIgRow">&lt;1m</strong></div>
+        <div class="row" style="font-size:12px;"><span>Snapchat</span><strong>0m</strong></div>
+      </div>
+
+      <!-- USER-FRIENDLY FREEZE LOCK OVERLAY -->
+      <div id="userFreezeOverlay" class="overlay-lock">
+        <div style="width:66px;height:66px;border-radius:999px;background:rgba(239,68,68,0.18);border:2px solid #ef4444;display:flex;align-items:center;justify-content:center;font-size:28px;">❄</div>
+        <div style="font-size:11px;font-weight:900;letter-spacing:1.2px;color:#f87171;">APPS PAUSED</div>
+        <div style="font-size:21px;font-weight:900;color:#fff;">Instagram is Paused</div>
+        <div style="font-size:13px;color:#e2e8f0;line-height:1.5;">
+          Your Admin has temporarily frozen social media access.<br/>
+          You still have <strong id="freezeRemainingNote" style="color:#6ee7b7;">44m</strong> left in today's allowance — it will unlock automatically when your Admin taps Unfreeze.
+        </div>
+
+        <div id="userRequestBox" style="width:100%;display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+          <input id="userRequestNote" class="reason-input" type="text" placeholder="Optional message for Admin (e.g. Finished studying)" />
+          <button id="requestUnfreezeBtn" class="btn btn-primary" onclick="sendUnfreezeRequest()">
+            Request Admin to Unfreeze
+          </button>
+        </div>
+
+        <div id="userWaitingBox" style="display:none;width:100%;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);border-radius:12px;padding:12px;font-size:12px;color:#fde68a;">
+          <strong>Request Sent to Admin!</strong><br/>
+          Look at Phone 1 (Admin Screen) — tap <em>"Unfreeze Now"</em> to unlock Mohit's apps.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const THEMES = {
+    BENTO:       { bg:'#0b0f1c', surface:'#13192b', card:'#192138', border:'#2a3558', primary:'#6366f1', secondary:'#22d3ee', success:'#10b981', text:'#f8fafc', muted:'#94a3b8', radius:'18px', font:'Inter, sans-serif' },
+    NOTHING_OS:  { bg:'#000000', surface:'#0e0e0e', card:'#141414', border:'#2b2b2b', primary:'#d71921', secondary:'#ffffff', success:'#10b981', text:'#fafafa', muted:'#9e9e9e', radius:'22px', font:'ui-monospace, monospace' },
+    RETRO_PIXEL: { bg:'#0f0f1b', surface:'#1a1b2e', card:'#23253e', border:'#3b3f66', primary:'#39ff14', secondary:'#ffd600', success:'#39ff14', text:'#f4f4f8', muted:'#a6accd', radius:'2px',  font:'ui-monospace, monospace' },
+    E_INK_PAPER: { bg:'#f4f1ea', surface:'#faf8f3', card:'#ffffff', border:'#c9c2b4', primary:'#b8502b', secondary:'#4a6b53', success:'#4a6b53', text:'#1c1b18', muted:'#5a564c', radius:'0px',  font:'Georgia, serif' },
+    NEUMORPHIC:  { bg:'#1c1e2b', surface:'#242738', card:'#2c3045', border:'#3e445e', primary:'#7b93ff', secondary:'#ff8a7a', success:'#34d399', text:'#eef2ff', muted:'#a7b0cc', radius:'26px', font:'Inter, sans-serif' },
+    AURORA_WAVE: { bg:'#050d14', surface:'#0b1824', card:'#112434', border:'#1e3b52', primary:'#00e5b0', secondary:'#38bdf8', success:'#00e5b0', text:'#ebf8ff', muted:'#93b8cc', radius:'22px', font:'Inter, sans-serif' },
+    SPATIAL:     { bg:'#121426', surface:'#1b1e36', card:'#232746', border:'#383f6b', primary:'#a855f7', secondary:'#38bdf8', success:'#10b981', text:'#f8fafc', muted:'#9ca3af', radius:'24px', font:'Inter, sans-serif' },
+    ZEN:         { bg:'#0f1e18', surface:'#152921', card:'#1b3329', border:'#294d3e', primary:'#10b981', secondary:'#a7f3d0', success:'#34d399', text:'#ecfdf5', muted:'#86efac', radius:'28px', font:'Inter, sans-serif' },
+    COCKPIT:     { bg:'#050b16', surface:'#0b1628', card:'#10203a', border:'#1d355b', primary:'#06b6d4', secondary:'#3b82f6', success:'#22c55e', text:'#e0f2fe', muted:'#7dd3fc', radius:'12px', font:'ui-monospace, monospace' },
+    SWISS:       { bg:'#141414', surface:'#1e1e1e', card:'#242424', border:'#3a3a3a', primary:'#ff4d00', secondary:'#facc15', success:'#22c55e', text:'#fafafa', muted:'#a3a3a3', radius:'6px',  font:'Helvetica, Arial, sans-serif' }
+  };
+
+  let isFrozen = false;
+  let unfreezeRequested = false;
+  let usedSec = 42;
+  let baseCapMin = 45;
+  let bonusMin = 0;
+
+  function applyTheme(key) {
+    const t = THEMES[key] || THEMES.BENTO;
+    const r = document.documentElement.style;
+    r.setProperty('--bg', t.bg);
+    r.setProperty('--surface', t.surface);
+    r.setProperty('--card', t.card);
+    r.setProperty('--border', t.border);
+    r.setProperty('--primary', t.primary);
+    r.setProperty('--secondary', t.secondary);
+    r.setProperty('--success', t.success);
+    r.setProperty('--text', t.text);
+    r.setProperty('--muted', t.muted);
+    r.setProperty('--radius', t.radius);
+    r.setProperty('--font', t.font);
+  }
+
+  function addFeed(msg) {
+    const el = document.getElementById('activityFeed');
+    const now = new Date().toTimeString().slice(0,8);
+    el.innerHTML = `<div class="feed-item"><span class="feed-time">${now}</span><br/>${msg}</div>` + el.innerHTML;
+  }
+
+  function render() {
+    const totalCapMin = baseCapMin + bonusMin;
+    const totalCapSec = totalCapMin * 60;
+    const usedMin = Math.floor(usedSec / 60);
+    const remSec = Math.max(0, totalCapSec - usedSec);
+    const remMin = Math.ceil(remSec / 60);
+    const pct = Math.min(100, Math.round((usedSec / totalCapSec) * 100));
+    const igLabel = usedSec > 0 && usedSec < 60 ? '<1m' : `${usedMin}m`;
+
+    document.getElementById('adminBonusText').textContent = `+${bonusMin}m`;
+    document.getElementById('adminCapText').textContent = `${totalCapMin}m`;
+    document.getElementById('adminIgText').textContent = igLabel;
+    document.getElementById('adminProgressBar').style.width = `${pct}%`;
+    document.getElementById('adminSummaryText').textContent = `${usedMin}m used out of ${totalCapMin}m total (${Math.max(0, totalCapMin - usedMin)}m remaining)`;
+
+    document.getElementById('adminFrozenPill').style.display = isFrozen ? 'inline-block' : 'none';
+    const fBtn = document.getElementById('adminFreezeBtn');
+    if (isFrozen) {
+      fBtn.className = 'btn btn-unfreeze';
+      fBtn.textContent = '🔓 Unfreeze User Apps';
+    } else {
+      fBtn.className = 'btn btn-freeze';
+      fBtn.textContent = '❄ Freeze Now (Instant Lock)';
+    }
+
+    const reqAlert = document.getElementById('adminUnfreezeAlert');
+    const reqTab = document.getElementById('adminReqTabLabel');
+    if (isFrozen && unfreezeRequested) {
+      reqAlert.classList.add('visible');
+      reqTab.textContent = 'Requests (1)';
+      reqTab.style.color = '#fbbf24';
+    } else {
+      reqAlert.classList.remove('visible');
+      reqTab.textContent = 'Requests';
+      reqTab.style.color = '';
+    }
+
+    document.getElementById('userCapLabel').textContent = `${totalCapMin}m`;
+    document.getElementById('userIgRow').textContent = igLabel;
+    document.getElementById('userProgressBar').style.width = `${pct}%`;
+    document.getElementById('userRemDetail').textContent = `${Math.floor(remSec/60)}m ${remSec%60}s`;
+    document.getElementById('freezeRemainingNote').textContent = `${remMin}m`;
+
+    const overlay = document.getElementById('userFreezeOverlay');
+    const guardBadge = document.getElementById('userGuardBadge');
+    const notifText = document.getElementById('notifText');
+    const userRemBig = document.getElementById('userRemainingBig');
+
+    if (isFrozen || remSec <= 0) {
+      overlay.classList.add('visible');
+      guardBadge.className = 'badge badge-frozen';
+      guardBadge.textContent = isFrozen ? 'PAUSED BY ADMIN' : 'LIMIT REACHED';
+      userRemBig.textContent = isFrozen ? 'PAUSED' : '0m left';
+      userRemBig.style.color = '#ef4444';
+      notifText.textContent = isFrozen ? 'Paused by Admin • Social apps locked' : '0m left today';
+
+      document.getElementById('userRequestBox').style.display = unfreezeRequested ? 'none' : 'flex';
+      document.getElementById('userWaitingBox').style.display = unfreezeRequested ? 'block' : 'none';
+    } else {
+      overlay.classList.remove('visible');
+      guardBadge.className = 'badge badge-ok';
+      guardBadge.textContent = 'ACTIVE';
+      userRemBig.textContent = `${remMin}m left`;
+      userRemBig.style.color = 'var(--primary)';
+      notifText.textContent = `${Math.floor(remSec/60)}m ${remSec%60}s remaining • 3 apps protected`;
+    }
+  }
+
+  function toggleFreezeFromAdmin() {
+    isFrozen = !isFrozen;
+    if (!isFrozen) unfreezeRequested = false;
+    addFeed(isFrozen
+      ? `<strong>Admin paused Mohit's apps</strong> — Instagram closed immediately on Mohit's phone even with time left.`
+      : `<strong>Admin unfroze Mohit's apps</strong> — remaining time restored.`
+    );
+    render();
+  }
+
+  function sendUnfreezeRequest() {
+    const note = document.getElementById('userRequestNote').value.trim() || 'Finished my homework, please unfreeze.';
+    document.getElementById('adminRequestReasonText').textContent = `"${note}"`;
+    unfreezeRequested = true;
+    addFeed(`<strong>Mohit sent an unfreeze request:</strong> "${note}"`);
+    render();
+  }
+
+  function approveUnfreezeFromAdmin() {
+    isFrozen = false;
+    unfreezeRequested = false;
+    document.getElementById('userRequestNote').value = '';
+    addFeed(`<strong>Admin approved request</strong> — Mohit's phone is now unlocked.`);
+    render();
+  }
+
+  function declineUnfreezeFromAdmin() {
+    unfreezeRequested = false;
+    addFeed(`<strong>Admin kept apps frozen</strong> — Mohit remains locked.`);
+    render();
+  }
+
+  function adminExtend60() {
+    bonusMin = Math.min(120, bonusMin + 60);
+    addFeed(`<strong>Admin added +60 minutes</strong> — daily total is now ${baseCapMin + bonusMin}m.`);
+    render();
+  }
+
+  function simulateUsingInstagram() {
+    if (isFrozen) {
+      addFeed(`Mohit tried opening Instagram while paused — blocked right away.`);
+      return;
+    }
+    usedSec += 60;
+    addFeed(`Mohit used Instagram (+1 min) — ${Math.floor(usedSec/60)}m used today.`);
+    render();
+  }
+
+  function tryOpenInstagram() {
+    simulateUsingInstagram();
+  }
+
+  function resetDemo() {
+    isFrozen = false;
+    unfreezeRequested = false;
+    usedSec = 42;
+    bonusMin = 0;
+    document.getElementById('userRequestNote').value = '';
+    document.getElementById('activityFeed').innerHTML = '';
+    addFeed('Demo reset: Mohit opened Instagram for his first minute today (44m left). Tap "Freeze Now" on Phone 1.');
+    render();
+  }
+
+  render();
+</script>
+</body>
+</html>

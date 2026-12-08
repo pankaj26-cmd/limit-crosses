@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Limit Crosses — 5 Unique UI Architectures</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes zenRipple {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      50% { transform: scale(1.08); opacity: 0.45; }
+      100% { transform: scale(0.85); opacity: 0.9; }
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes tilePop {
+      0% { opacity: 0; transform: scale(0.8) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes depthZoom {
+      0% { opacity: 0; transform: scale(1.25); filter: blur(6px); }
+      100% { opacity: 1; transform: scale(1); filter: blur(0px); }
+    }
+    @keyframes tankCharge {
+      0% { height: 0%; }
+      100% { height: 78%; }
+    }
+    @keyframes radarSweep {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .anim-zen { animation: zenRipple 3.6s ease-in-out infinite; }
+    .anim-slide { animation: fadeSlideUp 0.6s ease-out forwards; }
+    .anim-tile-1 { opacity:0; animation: tilePop 0.45s ease-out 0.1s forwards; }
+    .anim-tile-2 { opacity:0; animation: tilePop 0.45s ease-out 0.3s forwards; }
+    .anim-tile-3 { opacity:0; animation: tilePop 0.45s ease-out 0.5s forwards; }
+    .anim-tile-4 { opacity:0; animation: tilePop 0.45s ease-out 0.7s forwards; }
+    .anim-depth { animation: depthZoom 0.9s cubic-bezier(0.2, 0.9, 0.2, 1) forwards; }
+    .anim-tank { animation: tankCharge 1.6s ease-out forwards; }
+    .anim-radar { animation: radarSweep 2s linear infinite; }
+    .tab-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-5">
+
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)]">5 Unique Architectures</span>
+          <span class="text-xs text-[var(--muted-foreground)]">Different Layouts, Navigation &amp; Components</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold mt-1">Limit Crosses — Truly Different UI Concepts</h1>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">Not just color changes: each style transforms the hero visualizer, navigation placement, card layout, session tracking format, and startup animation.</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="phoneModeBtn" onclick="togglePhoneDarkLight()" class="px-3 py-2 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] hover:opacity-90 transition cursor-pointer">
+          Theme: Dark
+        </button>
+        <button onclick="replaySplash()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+          Play 2.5s Open Animation
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Architectural Controls -->
+      <div class="lg:col-span-5 space-y-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">1. Choose UI Architecture (Notice Layout Changes!)</h2>
+          <div id="conceptList" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">2. Preview Screen</h2>
+          <div id="screenTabs" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div id="archBreakdownCard" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2"></div>
+      </div>
+
+      <!-- Right Android Phone Simulator -->
+      <div class="lg:col-span-7 flex flex-col items-center">
+        <div class="w-full max-w-[385px] rounded-[40px] p-2.5 shadow-2xl border-4 border-zinc-700 bg-zinc-900">
+          <div class="relative rounded-[32px] overflow-hidden" style="height: 710px;">
+            <div id="phoneScreen" class="w-full h-full flex flex-col justify-between transition-all duration-300 relative overflow-hidden"></div>
+          </div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-3 text-center">Try tapping usage buttons, expanding accordion rows, playing the 2.5s opening animation, or stepping through the What's New Demo.</p>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const architectures = [
+      {
+        id: 'bento',
+        name: '1. Bento Chrono-Grid',
+        tag: 'No Big Circle • Asymmetric Tiles',
+        summary: 'Replaces the circular dial with a unified horizontal Pool Ribbon + 2x2 Bento Metric Tiles & bottom tab bar.',
+        structure: [
+          'Hero: Horizontal multi-app stacked Pool Bar (FB+IG+Snap in one bar)',
+          'Body: 2x2 Asymmetric Bento Grid (Remaining Tile, Reset Tile, Puzzle Tile, Cosmos Tile)',
+          'Nav: Clean Pinned 4-Tab Bottom Navigation Bar',
+          'Launch (2.5s): Staggered 4-tile geometric snap animation'
+        ],
+        dark: { bg:'#07090F', card:'#111622', card2:'#182032', border:'#232E45', text:'#F8FAFC', muted:'#94A3B8', primary:'#6366F1', secondary:'#22D3EE', success:'#10B981', warning:'#F59E0B', danger:'#EF4444' },
+        light: { bg:'#F1F5F9', card:'#FFFFFF', card2:'#E2E8F0', border:'#CBD5E1', text:'#0F172A', muted:'#475569', primary:'#4F46E5', secondary:'#0284C7', success:'#059669', warning:'#D97706', danger:'#DC2626' }
+      },
+      {
+        id: 'spatial',
+        name: '2. Spatial Horizon Cards',
+        tag: 'Top Nav Strip + Layered Deck + Corner FAB',
+        summary: 'Moves navigation to a floating Top Strip, opens with a massive Poster Budget Banner, and uses swipeable layered deck cards + Corner Puzzle FAB.',
+        structure: [
+          'Hero: Full-bleed gradient Poster Banner ("22 min remaining today")',
+          'Body: Stacked overlapping Deck Cards (tap any app card to focus it)',
+          'Nav: Floating Top Segmented Pill Bar + Corner Floating Unlock Button',
+          'Launch (2.5s): Z-axis spatial depth zoom reveal'
+        ],
+        dark: { bg:'#0B0D18', card:'#171A2E', card2:'#212642', border:'#2F365E', text:'#FFFFFF', muted:'#B4BCD0', primary:'#A855F7', secondary:'#38BDF8', success:'#34D399', warning:'#FBBF24', danger:'#FB7185' },
+        light: { bg:'#EEF2FF', card:'#FFFFFF', card2:'#E0E7FF', border:'#C7D2FE', text:'#1E1B4B', muted:'#4338CA', primary:'#7C3AED', secondary:'#0284C7', success:'#059669', warning:'#D97706', danger:'#E11D48' }
+      },
+      {
+        id: 'zen',
+        name: '3. Zen Split-Sheet & Mandala',
+        tag: 'Zero Boxes on Top • Pull-Up Sheet',
+        summary: 'Top half is open calm space with a concentric breathing Focus Mandala; bottom half is a smooth rounded Sheet Drawer with clean list rows.',
+        structure: [
+          'Hero: Borderless Atmospheric Canvas with Concentric Breathing Ripples',
+          'Body: Elevated Bottom Sheet Drawer containing crisp single-line App Rows',
+          'Nav: Minimalist 3-icon floating Capsule (no text clutter)',
+          'Launch (2.5s): Concentric breathing ripple bloom'
+        ],
+        dark: { bg:'#0D1512', card:'#16231E', card2:'#1E2F28', border:'#2C443B', text:'#ECFDF5', muted:'#99C2B3', primary:'#10B981', secondary:'#F59E0B', success:'#34D399', warning:'#FBBF24', danger:'#F87171' },
+        light: { bg:'#F5F1E8', card:'#FFFFFF', card2:'#ECE6D8', border:'#D8CFC0', text:'#1C2621', muted:'#5A6B62', primary:'#047857', secondary:'#B45309', success:'#059669', warning:'#D97706', danger:'#DC2626' }
+      },
+      {
+        id: 'cockpit',
+        name: '4. Cyber Tank & Live Timeline',
+        tag: 'Vertical Fuel Tank + Session Log + Center Shield FAB',
+        summary: 'Split dual-panel top with a vertical draining Fuel Tank gauge alongside system flags, plus a live chronological usage timeline below.',
+        structure: [
+          'Hero: Split View — Vertical Draining Tank Gauge (Left) + System Readout (Right)',
+          'Body: Live Chronological App Session Timeline Feed (exact usage timestamps)',
+          'Nav: Notched Tactical Dock with Raised Center Puzzle Shield Button',
+          'Launch (2.5s): Radar lock-on + Fuel-Cell charge sequence'
+        ],
+        dark: { bg:'#030712', card:'#0A1224', card2:'#101D38', border:'#1E3A5F', text:'#E0F2FE', muted:'#7DD3FC', primary:'#06B6D4', secondary:'#F43F5E', success:'#22C55E', warning:'#EAB308', danger:'#F43F5E' },
+        light: { bg:'#F0F9FF', card:'#FFFFFF', card2:'#E0F2FE', border:'#7DD3FC', text:'#0C4A6E', muted:'#0369A1', primary:'#0284C7', secondary:'#E11D48', success:'#16A34A', warning:'#CA8A04', danger:'#E11D48' }
+      },
+      {
+        id: 'swiss',
+        name: '5. Swiss 45-Dot Matrix Poster',
+        tag: 'Oversized Type • 45-Minute Dot Grid • Accordions',
+        summary: 'Zero generic rounded cards: giant poster typography, a 45-dot minute matrix grid (1 dot = 1 minute), dashed rules & expandable accordion rows.',
+        structure: [
+          'Hero: Giant 64px Editorial Number + 45-Dot Minute Matrix Grid (live fill!)',
+          'Body: Tap-to-expand Swiss Accordion Strips with dotted hairline dividers',
+          'Nav: Ultra-clean Text-Only Tab Strip with Signal Dot Indicator',
+          'Launch (2.5s): Dot-matrix ripple illumination'
+        ],
+        dark: { bg:'#0A0A0A', card:'#141414', card2:'#1F1F1F', border:'#2E2E2E', text:'#FAFAFA', muted:'#A1A1AA', primary:'#FF4D00', secondary:'#FAFAFA', success:'#22C55E', warning:'#FACC15', danger:'#EF4444' },
+        light: { bg:'#F5F4EE', card:'#FFFFFF', card2:'#E8E6DC', border:'#C7C4B8', text:'#0A0A0A', muted:'#52524C', primary:'#EA580C', secondary:'#0A0A0A', success:'#15803D', warning:'#CA8A04', danger:'#DC2626' }
+      }
+    ];
+
+    const screens = [
+      { id: 'dashboard', label: 'User Dashboard' },
+      { id: 'splash', label: '2.5s Open Animation' },
+      { id: 'whatsnew', label: "What's New Demo" },
+      { id: 'admin', label: 'Admin Console' },
+      { id: 'about', label: 'About & Share APK' }
+    ];
+
+    const whatsNewSlides = [
+      {
+        tag: 'WHAT\'S NEW • STEP 1 OF 3',
+        title: 'See Every Minute in Your New Layout',
+        desc: 'Your selected UI architecture updates your daily screen budget, per-app usage meters, and navigation in real time.',
+        actionHint: 'Test adjusting today\'s used minutes:'
+      },
+      {
+        tag: 'WHAT\'S NEW • STEP 2 OF 3',
+        title: 'Direct Updates & Instant APK Share',
+        desc: 'Open About & Updates anytime to check GitHub for newer versions, install directly, or send your installed APK via WhatsApp/Quick Share.',
+        actionHint: 'Preview Update & Share controls:'
+      },
+      {
+        tag: 'WHAT\'S NEW • STEP 3 OF 3',
+        title: '1,000+ Puzzles & Exact Midnight Reset',
+        desc: 'All limits automatically zero out at 12:00 AM local time. Extra time requires passing 5 randomized STEM & logic challenges.',
+        actionHint: 'Ready to begin with your new interface?'
+      }
+    ];
+
+    let activeArchId = 'bento';
+    let activeScreenId = 'dashboard';
+    let phoneDark = true;
+    let simUsedMins = 23;
+    let demoSlide = 0;
+    let focusedDeckCard = 'Instagram';
+    let expandedSwissApp = 'Instagram';
+    let splashProgress = 0;
+    let splashTimer = null;
+
+    function getPalette() {
+      const a = architectures.find(x => x.id === activeArchId);
+      return phoneDark ? a.dark : a.light;
+    }
+
+    function togglePhoneDarkLight() {
+      phoneDark = !phoneDark;
+      document.getElementById('phoneModeBtn').textContent = `Theme: ${phoneDark ? 'Dark' : 'Light'}`;
+      renderPhone();
+    }
+
+    function selectArch(id) {
+      activeArchId = id;
+      if (activeScreenId === 'splash') {
+        replaySplash();
+        return;
+      }
+      renderAll();
+    }
+
+    function selectScreen(id) {
+      activeScreenId = id;
+      if (id === 'splash') {
+        replaySplash();
+        return;
+      }
+      renderAll();
+    }
+
+    function adjustUsage(delta) {
+      simUsedMins = Math.max(0, Math.min(45, simUsedMins + delta));
+      renderPhone();
+    }
+
+    function replaySplash() {
+      activeScreenId = 'splash';
+      splashProgress = 0;
+      if (splashTimer) clearInterval(splashTimer);
+      renderAll();
+      const start = Date.now();
+      splashTimer = setInterval(() => {
+        const elapsed = Date.now() - start;
+        splashProgress = Math.min(100, Math.round((elapsed / 2500) * 100));
+        const bar = document.getElementById('splashBar');
+        const txt = document.getElementById('splashTxt');
+        if (bar) bar.style.width = splashProgress + '%';
+        if (txt) txt.textContent = `${(elapsed / 1000).toFixed(1)}s / 2.5s`;
+        if (elapsed >= 2500) {
+          clearInterval(splashTimer);
+          splashTimer = null;
+          setTimeout(() => {
+            if (activeScreenId === 'splash') {
+              activeScreenId = 'whatsnew';
+              renderAll();
+            }
+          }, 300);
+        }
+      }, 60);
+    }
+
+    function renderControls() {
+      document.getElementById('conceptList').innerHTML = architectures.map(a => {
+        const sel = a.id === activeArchId;
+        return `
+          <button onclick="selectArch('${a.id}')"
+            class="w-full text-left p-3 rounded-xl border transition cursor-pointer ${sel ? 'border-[var(--primary)] bg-[var(--background)]' : 'border-[var(--border)] bg-transparent hover:opacity-85'}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-sm">${a.name}</span>
+              <span class="px-2 py-0.5 rounded-md text-xs font-semibold ${sel ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border border-[var(--border)] text-[var(--muted-foreground)]'}">${a.tag}</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">${a.summary}</p>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('screenTabs').innerHTML = screens.map(s => {
+        const sel = s.id === activeScreenId;
+        return `
+          <button onclick="selectScreen('${s.id}')"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${sel ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent' : 'border-[var(--border)] bg-[var(--background)]'}">
+            ${s.label}
+          </button>
+        `;
+      }).join('');
+
+      const a = architectures.find(x => x.id === activeArchId);
+      document.getElementById('archBreakdownCard').innerHTML = `
+        <h3 class="text-sm font-bold">How "${a.name}" Changes Everything:</h3>
+        <ul class="space-y-1.5 text-xs text-[var(--muted-foreground)]">
+          ${a.structure.map(line => `<li class="flex items-start gap-2"><span class="text-[var(--primary)] font-bold">▸</span><span>${line}</span></li>`).join('')}
+        </ul>
+      `;
+    }
+
+    function statusBar(p) {
+      return `
+        <div class="px-5 pt-3 pb-1 flex items-center justify-between text-xs font-semibold shrink-0" style="color:${p.muted}">
+          <span>18:09</span>
+          <div class="w-20 h-3.5 rounded-full bg-black/80 border border-white/10"></div>
+          <span class="tab-nums">5G • 88%</span>
+        </div>
+      `;
+    }
+
+    function appBreakdown() {
+      const fb = Math.round(simUsedMins * 0.22);
+      const ig = Math.round(simUsedMins * 0.62);
+      const sc = Math.max(0, simUsedMins - fb - ig);
+      return [
+        { name: 'Facebook', domain: 'facebook.com', mins: fb, color: '#1877F2' },
+        { name: 'Instagram', domain: 'instagram.com', mins: ig, color: '#E1306C' },
+        { name: 'Snapchat', domain: 'snapchat.com', mins: sc, color: '#EAB308' }
+      ];
+    }
+
+    // =========================================================================
+    // 5 COMPLETELY DIFFERENT NAVIGATION SYSTEMS
+    // =========================================================================
+    function renderNav(p) {
+      const tabs = [
+        { id: 'dashboard', label: 'Home', icon: '⊞' },
+        { id: 'whatsnew', label: 'Demo', icon: '✦' },
+        { id: 'admin', label: 'Admin', icon: '◈' },
+        { id: 'about', label: 'About', icon: 'ⓘ' }
+      ];
+
+      if (activeArchId === 'spatial') {
+        // Spatial uses TOP segmented pill bar + Corner FAB! No bottom bar!
+        return '';
+      }
+
+      if (activeArchId === 'zen') {
+        // Minimal floating 3-icon capsule
+        const zTabs = tabs.filter(t => t.id !== 'whatsnew');
+        return `
+          <div class="px-8 pb-3 pt-1 flex justify-center shrink-0">
+            <div class="flex items-center gap-6 px-6 py-2.5 rounded-full border shadow-lg" style="background:${p.card}; border-color:${p.border}">
+              ${zTabs.map(t => {
+                const act = activeScreenId === t.id;
+                return `<button onclick="selectScreen('${t.id}')" class="text-base cursor-pointer px-2 py-0.5 rounded-full transition" style="color:${act ? p.primary : p.muted}; background:${act ? p.primary + '22' : 'transparent'}">${t.icon}</button>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (activeArchId === 'cockpit') {
+        // Notched Tactical Dock with center raised Shield FAB
+        return `
+          <div class="px-3 pb-2.5 pt-1 shrink-0 relative">
+            <div class="rounded-2xl border px-3 py-2 flex items-center justify-between" style="background:${p.card}; border-color:${p.border}">
+              <button onclick="selectScreen('dashboard')" class="text-xs font-bold px-2 py-1 cursor-pointer" style="color:${activeScreenId==='dashboard'?p.primary:p.muted}">HUD</button>
+              <button onclick="selectScreen('admin')" class="text-xs font-bold px-2 py-1 cursor-pointer" style="color:${activeScreenId==='admin'?p.primary:p.muted}">ADMIN</button>
+              <button onclick="adjustUsage(5)" class="w-11 h-11 -mt-6 rounded-2xl border-2 flex items-center justify-center text-base font-black shadow-lg cursor-pointer"
+                style="background:${p.primary}; border-color:${p.bg}; color:#000" title="Trigger Puzzle / Simulate">+5m</button>
+              <button onclick="selectScreen('whatsnew')" class="text-xs font-bold px-2 py-1 cursor-pointer" style="color:${activeScreenId==='whatsnew'?p.primary:p.muted}">DEMO</button>
+              <button onclick="selectScreen('about')" class="text-xs font-bold px-2 py-1 cursor-pointer" style="color:${activeScreenId==='about'?p.primary:p.muted}">SYS</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (activeArchId === 'swiss') {
+        // Pure Swiss text-only tabs with active orange dot
+        return `
+          <div class="px-4 py-3 border-t border-dashed flex items-center justify-between shrink-0" style="background:${p.bg}; border-color:${p.border}">
+            ${tabs.map(t => {
+              const act = activeScreenId === t.id;
+              return `
+                <button onclick="selectScreen('${t.id}')" class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider cursor-pointer" style="color:${act ? p.text : p.muted}">
+                  <span class="w-2 h-2 rounded-full inline-block" style="background:${act ? p.primary : 'transparent'}"></span>
+                  <span>${t.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      // Bento standard pinned 4-tab bottom bar
+      return `
+        <div class="border-t px-2 py-2 flex items-center justify-around shrink-0" style="background:${p.card}; border-color:${p.border}">
+          ${tabs.map(t => {
+            const act = activeScreenId === t.id;
+            return `
+              <button onclick="selectScreen('${t.id}')" class="flex flex-col items-center px-3 py-1 rounded-xl cursor-pointer" style="color:${act ? p.primary : p.muted}; background:${act ? p.primary + '1A' : 'transparent'}">
+                <span class="text-sm leading-none">${t.icon}</span>
+                <span class="text-xs font-bold mt-1">${t.label}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 5 COMPLETELY DIFFERENT DASHBOARD LAYOUTS
+    // =========================================================================
+    function renderDashboard(p) {
+      const rem = 45 - simUsedMins;
+      const apps = appBreakdown();
+
+      // 1. BENTO CHRONO-GRID (No ring! Stacked Pool Bar + 2x2 Bento Tiles)
+      if (activeArchId === 'bento') {
+        return `
+          ${statusBar(p)}
+          <div class="flex-1 overflow-y-auto px-4 pb-3 space-y-3">
+            <div class="flex items-center justify-between pt-1">
+              <div>
+                <h2 class="text-base font-black" style="color:${p.text}">Limit Crosses</h2>
+                <p class="text-xs" style="color:${p.muted}">Unified 45m Pool • Mohit</p>
+              </div>
+              <button onclick="adjustUsage(5)" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer" style="background:${p.primary}22; color:${p.primary}">+5m Sim</button>
+            </div>
+
+            <!-- Horizontal Combined Pool Ribbon (No Circle!) -->
+            <div class="rounded-2xl p-4 border space-y-2.5" style="background:${p.card}; border-color:${p.border}">
+              <div class="flex items-baseline justify-between">
+                <div>
+                  <span class="text-3xl font-black tab-nums" style="color:${p.text}">${rem}m</span>
+                  <span class="text-xs font-semibold ml-1" style="color:${p.muted}">left today</span>
+                </div>
+                <span class="text-xs font-bold tab-nums" style="color:${p.secondary}">${simUsedMins} / 45m used</span>
+              </div>
+              <div class="w-full h-4 rounded-xl overflow-hidden flex gap-0.5 p-0.5" style="background:${p.card2}">
+                ${apps.map(a => `<div class="h-full rounded-lg transition-all" style="width:${(a.mins/45)*100}%; background:${a.color}"></div>`).join('')}
+              </div>
+              <div class="flex justify-between text-xs" style="color:${p.muted}">
+                ${apps.map(a => `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${a.color}"></span>${a.name.slice(0,2)} ${a.mins}m</span>`).join('')}
+              </div>
+            </div>
+
+            <!-- 2x2 Asymmetric Bento Tiles -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="rounded-2xl p-3.5 border" style="background:${p.card}; border-color:${p.border}">
+                <div class="text-xs font-semibold" style="color:${p.muted}">Top App Today</div>
+                <div class="text-lg font-black mt-1" style="color:#E1306C">Instagram</div>
+                <div class="text-xs mt-1 tab-nums" style="color:${p.text}">${apps[1].mins}m active</div>
+              </div>
+              <div class="rounded-2xl p-3.5 border" style="background:${p.card}; border-color:${p.border}">
+                <div class="text-xs font-semibold" style="color:${p.muted}">Auto Reset</div>
+                <div class="text-lg font-black mt-1" style="color:${p.success}">12:00 AM</div>
+                <div class="text-xs mt-1" style="color:${p.muted}">Zeroed nightly</div>
+              </div>
+              <button onclick="selectScreen('whatsnew')" class="rounded-2xl p-3.5 text-left cursor-pointer" style="background:${p.primary}; color:#FFF">
+                <div class="text-xs font-bold opacity-85">1,000+ Bank</div>
+                <div class="text-sm font-black mt-1">Request Time →</div>
+              </button>
+              <button onclick="selectScreen('about')" class="rounded-2xl p-3.5 text-left border cursor-pointer" style="background:${p.card2}; border-color:${p.border}; color:${p.text}">
+                <div class="text-xs font-bold" style="color:${p.secondary}">NASA &amp; ESA</div>
+                <div class="text-sm font-black mt-1">Learn Cosmos →</div>
+              </button>
+            </div>
+
+            <div class="rounded-2xl p-3 border flex items-center justify-between" style="background:${p.card}; border-color:${p.border}">
+              <span class="text-xs font-bold" style="color:${p.text}">Permissions &amp; Blocker Guard</span>
+              <span class="px-2 py-0.5 rounded-md text-xs font-bold" style="background:${p.success}22; color:${p.success}">Protected</span>
+            </div>
+            <p class="text-center text-xs" style="color:${p.muted}">Crafted by <strong style="color:${p.primary}">Pankaj Yadav</strong></p>
+          </div>
+          ${renderNav(p)}
+        `;
+      }
+
+      // 2. SPATIAL HORIZON CARDS (Top Floating Strip + Full Poster Hero + Layered Deck + Corner FAB)
+      if (activeArchId === 'spatial') {
+        return `
+          ${statusBar(p)}
+          <!-- Floating TOP Nav Strip -->
+          <div class="px-4 pt-2 pb-1 shrink-0">
+            <div class="flex items-center justify-between p-1 rounded-2xl border" style="background:${p.card}; border-color:${p.border}">
+              ${[
+                { id: 'dashboard', l: 'Focus' },
+                { id: 'whatsnew', l: 'Demo' },
+                { id: 'admin', l: 'Admin' },
+                { id: 'about', l: 'About' }
+              ].map(t => {
+                const act = activeScreenId === t.id;
+                return `<button onclick="selectScreen('${t.id}')" class="flex-1 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition" style="background:${act?p.primary:'transparent'}; color:${act?'#FFF':p.muted}">${t.l}</button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="flex-1 overflow-y-auto px-4 py-2 space-y-3 relative">
+            <!-- Giant Full-Bleed Poster Budget Card -->
+            <div class="rounded-3xl p-5 text-white relative overflow-hidden" style="background: linear-gradient(135deg, ${p.primary}, ${p.secondary});">
+              <div class="text-xs font-bold uppercase tracking-widest opacity-85">Daily Social Budget</div>
+              <div class="text-5xl font-black mt-2 tab-nums">${rem}<span class="text-lg font-semibold ml-1">min left</span></div>
+              <p class="text-xs mt-2 opacity-90">${simUsedMins} mins spent across all 3 platforms • Resets 12:00 AM</p>
+            </div>
+
+            <!-- Interactive Layered Overlapping App Card Deck -->
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold px-1" style="color:${p.muted}">Tap a Platform Card in Deck:</div>
+              ${apps.map((a, i) => {
+                const focused = focusedDeckCard === a.name;
+                return `
+                  <div onclick="focusedDeckCard='${a.name}'; renderPhone();"
+                    class="rounded-2xl border p-3.5 transition-all cursor-pointer ${i > 0 ? '-mt-2' : ''}"
+                    style="background:${focused ? p.card2 : p.card}; border-color:${focused ? a.color : p.border}; transform: scale(${focused ? 1 : 0.97});">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-2.5">
+                        <span class="w-3.5 h-3.5 rounded-full" style="background:${a.color}"></span>
+                        <span class="text-sm font-extrabold" style="color:${p.text}">${a.name}</span>
+                      </div>
+                      <span class="text-base font-black tab-nums" style="color:${a.color}">${a.mins} min</span>
+                    </div>
+                    ${focused ? `<div class="mt-2 pt-2 border-t flex justify-between text-xs" style="border-color:${p.border}; color:${p.muted}"><span>Domain: ${a.domain}</span><span>${Math.round((a.mins/45)*100)}% of daily pool</span></div>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="text-center text-xs pt-2" style="color:${p.muted}">Created by <strong>Pankaj Yadav</strong></div>
+          </div>
+
+          <!-- Corner Floating Action Button -->
+          <button onclick="adjustUsage(5)" class="absolute bottom-5 right-5 px-4 py-3 rounded-2xl shadow-xl text-xs font-black cursor-pointer flex items-center gap-1.5"
+            style="background:${p.primary}; color:#FFF">
+            <span>🧩</span><span>Puzzles / +5m</span>
+          </button>
+        `;
+      }
+
+      // 3. ZEN SPLIT-SHEET & MANDALA (Top Open Canvas Mandala + Bottom Pull-Up Sheet)
+      if (activeArchId === 'zen') {
+        return `
+          ${statusBar(p)}
+          <div class="flex-1 flex flex-col justify-between overflow-hidden">
+            <!-- Top Open Breathing Atmospheric Canvas (NO BOXES!) -->
+            <div class="px-6 pt-3 pb-4 flex flex-col items-center justify-center text-center relative flex-1">
+              <div class="text-xs font-semibold tracking-widest uppercase mb-3" style="color:${p.muted}">Mindful Presence</div>
+              <div class="relative w-44 h-44 flex items-center justify-center">
+                <div class="absolute inset-0 rounded-full anim-zen" style="background:${p.primary}18"></div>
+                <div class="absolute inset-4 rounded-full anim-zen" style="background:${p.primary}28; animation-delay: 0.6s;"></div>
+                <div class="w-28 h-28 rounded-full flex flex-col items-center justify-center border" style="background:${p.card}; border-color:${p.primary}">
+                  <span class="text-3xl font-black tab-nums" style="color:${p.text}">${rem}m</span>
+                  <span class="text-xs" style="color:${p.muted}">remaining</span>
+                </div>
+              </div>
+              <p class="text-sm font-semibold mt-4" style="color:${p.text}">Pause, breathe, stay intentional.</p>
+              <p class="text-xs mt-1" style="color:${p.muted}">${simUsedMins} of 45 minutes used today</p>
+            </div>
+
+            <!-- Pull-Up Bottom Sheet Drawer -->
+            <div class="rounded-t-[32px] border-t px-5 pt-3 pb-2 space-y-2.5" style="background:${p.card}; border-color:${p.border}">
+              <div class="w-10 h-1 rounded-full mx-auto opacity-40" style="background:${p.muted}"></div>
+              <div class="flex items-center justify-between text-xs font-bold" style="color:${p.muted}">
+                <span>TODAY'S FOCUS SHEET</span>
+                <button onclick="adjustUsage(5)" class="cursor-pointer" style="color:${p.primary}">Simulate +5m</button>
+              </div>
+              ${apps.map(a => `
+                <div class="flex items-center justify-between py-1.5 border-b last:border-b-0" style="border-color:${p.border}">
+                  <div class="flex items-center gap-2.5">
+                    <span class="w-2.5 h-2.5 rounded-full" style="background:${a.color}"></span>
+                    <span class="text-sm font-semibold" style="color:${p.text}">${a.name}</span>
+                  </div>
+                  <span class="text-sm font-bold tab-nums" style="color:${p.text}">${a.mins} min</span>
+                </div>
+              `).join('')}
+              <div class="pt-1 text-center text-xs" style="color:${p.muted}">Pankaj Yadav • Resets 12:00 AM</div>
+            </div>
+          </div>
+          ${renderNav(p)}
+        `;
+      }
+
+      // 4. CYBER TANK & LIVE TIMELINE (Vertical Draining Tank Left + Live Session Log Feed Below)
+      if (activeArchId === 'cockpit') {
+        const remPct = Math.round((rem / 45) * 100);
+        return `
+          ${statusBar(p)}
+          <div class="flex-1 overflow-y-auto px-4 pb-3 space-y-3">
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-sm font-black tracking-wider uppercase" style="color:${p.primary}">[ LIMIT CROSSES // HUD ]</span>
+              <span class="px-2 py-0.5 rounded text-xs font-mono font-bold" style="background:${p.success}22; color:${p.success}">ARMED</span>
+            </div>
+
+            <!-- Split Top: Vertical Tank Gauge (Left) + Monospace Telemetry (Right) -->
+            <div class="grid grid-cols-12 gap-2.5">
+              <div class="col-span-5 rounded-2xl p-3 border flex flex-col items-center justify-between" style="background:${p.card}; border-color:${p.border}">
+                <span class="text-xs font-bold uppercase" style="color:${p.muted}">Reserve Tank</span>
+                <div class="w-16 h-32 rounded-xl border-2 p-1 flex flex-col justify-end overflow-hidden my-2" style="border-color:${p.border}; background:${p.card2}">
+                  <div class="w-full rounded-lg transition-all" style="height:${remPct}%; background:${rem <= 8 ? p.danger : p.primary}"></div>
+                </div>
+                <span class="text-sm font-mono font-black tab-nums" style="color:${p.text}">${remPct}% FULL</span>
+              </div>
+
+              <div class="col-span-7 space-y-2">
+                <div class="rounded-2xl p-3 border" style="background:${p.card}; border-color:${p.border}">
+                  <div class="text-xs font-mono" style="color:${p.muted}">REMAINING_ALLOWANCE</div>
+                  <div class="text-2xl font-mono font-black tab-nums mt-0.5" style="color:${p.primary}">00:${String(rem).padStart(2,'0')}:00</div>
+                </div>
+                <div class="rounded-2xl p-3 border" style="background:${p.card}; border-color:${p.border}">
+                  <div class="text-xs font-mono" style="color:${p.muted}">COMBINED_SPENT</div>
+                  <div class="text-base font-mono font-bold tab-nums" style="color:${p.text}">${simUsedMins}m / 45m CAP</div>
+                </div>
+                <div class="rounded-2xl px-3 py-2 border flex justify-between text-xs font-mono" style="background:${p.card2}; border-color:${p.border}">
+                  <span style="color:${p.muted}">RESET:</span>
+                  <span style="color:${p.success}">00:00 LOCAL</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Chronological App Session Timeline Feed -->
+            <div class="rounded-2xl p-3.5 border space-y-2" style="background:${p.card}; border-color:${p.border}">
+              <div class="text-xs font-mono font-bold uppercase" style="color:${p.muted}">Live Session Timeline Today</div>
+              ${[
+                { t: '17:52', app: 'Instagram', dur: apps[1].mins + 'm', col: '#E1306C' },
+                { t: '16:15', app: 'Facebook', dur: apps[0].mins + 'm', col: '#1877F2' },
+                { t: '14:08', app: 'Snapchat', dur: apps[2].mins + 'm', col: '#EAB308' }
+              ].map(row => `
+                <div class="flex items-center justify-between text-xs font-mono py-1 border-l-2 pl-2.5" style="border-color:${row.col}">
+                  <div>
+                    <span style="color:${p.muted}">${row.t}</span>
+                    <span class="font-bold ml-2" style="color:${p.text}">${row.app}</span>
+                  </div>
+                  <span class="font-bold tab-nums" style="color:${row.col}">+${row.dur}</span>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="text-center text-xs font-mono" style="color:${p.muted}">DEV // PANKAJ YADAV</div>
+          </div>
+          ${renderNav(p)}
+        `;
+      }
+
+      // 5. SWISS 45-DOT MATRIX POSTER (Giant Type + 45-Dot Matrix + Expandable Accordion List)
+      return `
+        ${statusBar(p)}
+        <div class="flex-1 overflow-y-auto px-4 pb-3 space-y-3">
+          <div class="pt-1 flex items-center justify-between border-b border-dashed pb-2" style="border-color:${p.border}">
+            <span class="text-xs font-black tracking-widest uppercase" style="color:${p.text}">LIMIT CROSSES / NO.09</span>
+            <button onclick="adjustUsage(5)" class="text-xs font-bold uppercase cursor-pointer" style="color:${p.primary}">[ +5 MIN ]</button>
+          </div>
+
+          <!-- Poster Typography + 45-Dot Matrix (1 dot = 1 minute!) -->
+          <div class="py-1 space-y-3">
+            <div class="flex items-end justify-between">
+              <div>
+                <div class="text-xs uppercase font-bold tracking-wider" style="color:${p.muted}">Minutes Remaining</div>
+                <div class="text-6xl font-black leading-none tab-nums mt-1" style="color:${p.text}">${String(rem).padStart(2,'0')}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-xs font-bold uppercase" style="color:${p.primary}">${simUsedMins} OF 45 USED</div>
+                <div class="text-xs mt-0.5" style="color:${p.muted}">RESET 00:00</div>
+              </div>
+            </div>
+
+            <!-- 45-Minute Physical Dot Grid (15 cols x 3 rows = 45 mins) -->
+            <div class="p-3 border border-dashed space-y-1.5" style="border-color:${p.border}; background:${p.card}">
+              <div class="text-xs font-bold uppercase" style="color:${p.muted}">45-Minute Matrix (1 Dot = 1 Min)</div>
+              <div class="grid grid-cols-15 gap-1.5" style="grid-template-columns: repeat(15, minmax(0, 1fr));">
+                ${Array.from({ length: 45 }, (_, idx) => {
+                  const used = idx < simUsedMins;
+                  return `<span class="w-2.5 h-2.5 rounded-full block mx-auto" style="background:${used ? p.primary : p.border}"></span>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Expandable Swiss Accordion App Strips -->
+          <div class="border-t border-dashed" style="border-color:${p.border}">
+            ${apps.map(a => {
+              const open = expandedSwissApp === a.name;
+              return `
+                <div onclick="expandedSwissApp='${open ? '' : a.name}'; renderPhone();"
+                  class="py-2.5 border-b border-dashed cursor-pointer" style="border-color:${p.border}">
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm font-extrabold uppercase tracking-wide" style="color:${p.text}">${open ? '▾' : '▸'} ${a.name}</span>
+                    <span class="text-sm font-black tab-nums" style="color:${open ? p.primary : p.text}">${a.mins} MIN</span>
+                  </div>
+                  ${open ? `<div class="mt-1.5 pl-4 text-xs flex justify-between" style="color:${p.muted}"><span>${a.domain}</span><span>${Math.round((a.mins/45)*100)}% share</span></div>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="text-xs font-bold uppercase tracking-wider text-center pt-1" style="color:${p.muted}">DESIGNED BY PANKAJ YADAV</div>
+        </div>
+        ${renderNav(p)}
+      `;
+    }
+
+    // =========================================================================
+    // 5 UNIQUE 2.5s OPENING ANIMATIONS
+    // =========================================================================
+    function renderSplash(p) {
+      let centerpiece = '';
+      if (activeArchId === 'bento') {
+        centerpiece = `
+          <div class="grid grid-cols-2 gap-2.5 w-36 h-36">
+            <div class="rounded-2xl anim-tile-1" style="background:${p.primary}"></div>
+            <div class="rounded-2xl anim-tile-2" style="background:${p.secondary}"></div>
+            <div class="rounded-2xl anim-tile-3" style="background:${p.card2}; border:2px solid ${p.border}"></div>
+            <div class="rounded-2xl anim-tile-4 flex items-center justify-center font-black text-lg" style="background:${p.success}; color:#000">LC</div>
+          </div>`;
+      } else if (activeArchId === 'spatial') {
+        centerpiece = `
+          <div class="w-40 h-40 rounded-[36px] anim-depth flex flex-col items-center justify-center text-white shadow-2xl"
+            style="background: linear-gradient(135deg, ${p.primary}, ${p.secondary})">
+            <span class="text-4xl font-black">⏳</span>
+            <span class="text-xs font-bold tracking-widest mt-1">SPATIAL</span>
+          </div>`;
+      } else if (activeArchId === 'zen') {
+        centerpiece = `
+          <div class="relative w-44 h-44 flex items-center justify-center">
+            <div class="absolute inset-0 rounded-full anim-zen" style="background:${p.primary}22"></div>
+            <div class="absolute inset-5 rounded-full anim-zen" style="background:${p.primary}44"></div>
+            <div class="w-20 h-20 rounded-full flex items-center justify-center text-2xl font-black" style="background:${p.primary}; color:#FFF">🌿</div>
+          </div>`;
+      } else if (activeArchId === 'cockpit') {
+        centerpiece = `
+          <div class="flex items-center gap-4">
+            <div class="w-14 h-36 rounded-xl border-2 p-1 flex flex-col justify-end" style="border-color:${p.primary}; background:${p.card}">
+              <div class="w-full rounded-md anim-tank" style="background:${p.primary}"></div>
+            </div>
+            <div class="w-24 h-24 rounded-full border-2 flex items-center justify-center relative" style="border-color:${p.border}">
+              <div class="w-full h-0.5 anim-radar" style="background:${p.primary}"></div>
+            </div>
+          </div>`;
+      } else {
+        centerpiece = `
+          <div class="p-4 border border-dashed anim-slide" style="border-color:${p.primary}; background:${p.card}">
+            <div class="grid grid-cols-5 gap-2">
+              ${Array.from({length: 15}, (_, i) => `<span class="w-3 h-3 rounded-full" style="background:${i % 2 === 0 ? p.primary : p.text}"></span>`).join('')}
+            </div>
+            <div class="text-xs font-black tracking-widest mt-3 text-center" style="color:${p.text}">NO.09 // SWISS</div>
+          </div>`;
+      }
+
+      return `
+        ${statusBar(p)}
+        <div class="flex-1 flex flex-col items-center justify-between px-6 py-10 text-center">
+          <span class="text-xs font-bold px-3 py-1 rounded-full border" style="border-color:${p.border}; color:${p.muted}">
+            Custom 2.5s Launch Sequence
+          </span>
+          <div class="flex flex-col items-center">
+            ${centerpiece}
+            <h2 class="text-2xl font-black mt-6 anim-slide" style="color:${p.text}">LIMIT CROSSES</h2>
+            <p class="text-xs mt-1" style="color:${p.muted}">Crafted by Pankaj Yadav</p>
+          </div>
+          <div class="w-full space-y-2">
+            <div class="flex justify-between text-xs tab-nums" style="color:${p.muted}">
+              <span>Initializing...</span>
+              <span id="splashTxt">${(splashProgress * 2.5 / 100).toFixed(1)}s / 2.5s</span>
+            </div>
+            <div class="w-full h-2 rounded-full overflow-hidden" style="background:${p.border}">
+              <div id="splashBar" class="h-full" style="width:${splashProgress}%; background:${p.primary}"></div>
+            </div>
+            <button onclick="replaySplash()" class="mt-2 px-4 py-1.5 rounded-xl text-xs font-bold border cursor-pointer" style="border-color:${p.primary}; color:${p.primary}">↺ Replay 2.5s Intro</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWhatsNew(p) {
+      const s = whatsNewSlides[demoSlide];
+      return `
+        ${statusBar(p)}
+        <div class="flex-1 overflow-y-auto px-4 py-3 flex flex-col justify-between">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-full text-xs font-extrabold" style="background:${p.primary}22; color:${p.primary}">${s.tag}</span>
+              <button onclick="selectScreen('dashboard')" class="text-xs font-bold cursor-pointer" style="color:${p.muted}">Skip</button>
+            </div>
+            <div class="rounded-3xl p-4 border space-y-3" style="background:${p.card}; border-color:${p.border}">
+              <h2 class="text-lg font-black" style="color:${p.text}">${s.title}</h2>
+              <p class="text-xs leading-relaxed" style="color:${p.muted}">${s.desc}</p>
+              <div class="p-3 rounded-2xl border space-y-2" style="background:${p.card2}; border-color:${p.border}">
+                <div class="text-xs font-bold" style="color:${p.text}">${s.actionHint}</div>
+                <div class="flex gap-2">
+                  <button onclick="adjustUsage(-5)" class="flex-1 py-1.5 rounded-lg text-xs font-bold border cursor-pointer" style="border-color:${p.border}; color:${p.text}">-5m</button>
+                  <button onclick="adjustUsage(5)" class="flex-1 py-1.5 rounded-lg text-xs font-bold cursor-pointer" style="background:${p.primary}; color:#FFF">+5m (${simUsedMins}m used)</button>
+                </div>
+              </div>
+            </div>
+            <div class="flex justify-center gap-2">
+              ${whatsNewSlides.map((_, i) => `<button onclick="demoSlide=${i}; renderPhone();" class="h-2 rounded-full cursor-pointer" style="width:${i===demoSlide?'20px':'8px'}; background:${i===demoSlide?p.primary:p.border}"></button>`).join('')}
+            </div>
+          </div>
+          <div class="flex gap-2 pt-3">
+            <button onclick="demoSlide=Math.max(0,demoSlide-1); renderPhone();" class="flex-1 py-2.5 rounded-xl text-xs font-bold border cursor-pointer" style="border-color:${p.border}; color:${p.text}">Back</button>
+            <button onclick="${demoSlide < 2 ? 'demoSlide++; renderPhone();' : "selectScreen('dashboard')"}" class="flex-1 py-2.5 rounded-xl text-xs font-bold cursor-pointer" style="background:${p.primary}; color:#FFF">${demoSlide < 2 ? 'Next →' : 'Done!'}</button>
+          </div>
+        </div>
+        ${renderNav(p)}
+      `;
+    }
+
+    function renderAdmin(p) {
+      return `
+        ${statusBar(p)}
+        <div class="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+          ${activeArchId === 'spatial' ? `<button onclick="selectScreen('dashboard')" class="text-xs font-bold cursor-pointer" style="color:${p.primary}">← Back to Focus</button>` : ''}
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-black" style="color:${p.text}">Admin Console (${architectures.find(a=>a.id===activeArchId).name.split('.')[1].trim()})</h2>
+          </div>
+          ${[
+            { n: 'Mohit Yadav', e: 'yadavmohitsm01@gmail.com', u: 23, c: 45 },
+            { n: 'Aarav Verma', e: 'aarav.v@gmail.com', u: 42, c: 45 }
+          ].map(u => `
+            <div class="${activeArchId==='swiss' ? 'border-b border-dashed py-3' : 'rounded-2xl p-3.5 border'} space-y-2" style="background:${activeArchId==='swiss'?'transparent':p.card}; border-color:${p.border}">
+              <div class="flex justify-between items-center">
+                <div>
+                  <div class="text-sm font-bold" style="color:${p.text}">${u.n}</div>
+                  <div class="text-xs" style="color:${p.muted}">${u.e}</div>
+                </div>
+                <span class="text-sm font-black tab-nums" style="color:${u.u>=40?p.danger:p.primary}">${u.u} / ${u.c}m</span>
+              </div>
+              <div class="w-full h-2 rounded-full overflow-hidden" style="background:${p.card2}">
+                <div class="h-full" style="width:${(u.u/u.c)*100}%; background:${u.u>=40?p.danger:p.primary}"></div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        ${renderNav(p)}
+      `;
+    }
+
+    function renderAbout(p) {
+      return `
+        ${statusBar(p)}
+        <div class="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+          ${activeArchId === 'spatial' ? `<button onclick="selectScreen('dashboard')" class="text-xs font-bold cursor-pointer" style="color:${p.primary}">← Back to Focus</button>` : ''}
+          <h2 class="text-base font-black" style="color:${p.text}">About, Updates &amp; Share APK</h2>
+          <div class="rounded-2xl p-4 border space-y-2" style="background:${p.card}; border-color:${p.border}">
+            <div class="text-sm font-extrabold" style="color:${p.text}">Limit Crosses v2.0</div>
+            <p class="text-xs" style="color:${p.muted}">Direct GitHub In-App Updates + 1-Tap Installed APK Sharing via any app.</p>
+            <div class="w-full py-2 rounded-xl text-center text-xs font-bold" style="background:${p.success}; color:#FFF">Check &amp; Install Update</div>
+            <div class="w-full py-2 rounded-xl text-center text-xs font-bold" style="background:${p.primary}; color:#FFF">Share Current Version APK</div>
+            <button onclick="selectScreen('whatsnew')" class="w-full py-2 rounded-xl text-xs font-bold border cursor-pointer" style="border-color:${p.border}; color:${p.text}">↺ Replay Feature Demo</button>
+          </div>
+        </div>
+        ${renderNav(p)}
+      `;
+    }
+
+    function renderPhone() {
+      const p = getPalette();
+      const el = document.getElementById('phoneScreen');
+      el.style.background = p.bg;
+      el.style.color = p.text;
+      if (activeScreenId === 'dashboard') el.innerHTML = renderDashboard(p);
+      else if (activeScreenId === 'splash') el.innerHTML = renderSplash(p);
+      else if (activeScreenId === 'whatsnew') el.innerHTML = renderWhatsNew(p);
+      else if (activeScreenId === 'admin') el.innerHTML = renderAdmin(p);
+      else if (activeScreenId === 'about') el.innerHTML = renderAbout(p);
+    }
+
+    function renderAll() {
+      renderControls();
+      renderPhone();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

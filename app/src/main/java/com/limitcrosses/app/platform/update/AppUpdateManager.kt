@@ -3,6 +3,7 @@ package com.limitcrosses.app.platform.update
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -18,6 +19,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 sealed class UpdateState {
     object Idle : UpdateState()
@@ -307,15 +309,47 @@ class AppUpdateManager(private val context: Context) {
                 partFile.delete()
             }
 
-            // Verify downloaded file is a genuine APK for com.limitcrosses.app
+            // Verify downloaded file is a genuine APK for com.limitcrosses.app and matches signing certificate
+            @Suppress("DEPRECATION")
+            val signFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
             val archiveInfo = try {
-                context.packageManager.getPackageArchiveInfo(targetApk.absolutePath, 0)
+                context.packageManager.getPackageArchiveInfo(targetApk.absolutePath, signFlag)
+                    ?: context.packageManager.getPackageArchiveInfo(targetApk.absolutePath, 0)
             } catch (_: Exception) {
                 null
             }
             if (archiveInfo == null || archiveInfo.packageName != context.packageName) {
                 targetApk.delete()
                 throw IllegalStateException("Downloaded file is not a valid Limit Crosses APK package.")
+            }
+
+            val archiveVerCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                archiveInfo.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                archiveInfo.versionCode.toLong()
+            }
+            if (archiveVerCode in 1 until getCurrentVersionCode().toLong()) {
+                targetApk.delete()
+                throw IllegalStateException("Downloaded APK (build $archiveVerCode) is older than installed build ${getCurrentVersionCode()}.")
+            }
+
+            val installedInfo = try {
+                context.packageManager.getPackageInfo(context.packageName, signFlag)
+            } catch (_: Exception) {
+                null
+            }
+            val installedSigners = extractSigningSha256Set(installedInfo)
+            val archiveSigners = extractSigningSha256Set(archiveInfo)
+            if (installedSigners.isNotEmpty() && archiveSigners.isNotEmpty() && installedSigners.intersect(archiveSigners).isEmpty()) {
+                targetApk.delete()
+                throw IllegalStateException(
+                    "Signing key mismatch: downloaded APK was signed with a different key than your installed release build (Android would reject with 'App not installed'). Add GitHub release signing secrets or install the matching APK cleanly."
+                )
             }
 
             if (canRequestPackageInstalls()) {
@@ -566,5 +600,25 @@ class AppUpdateManager(private val context: Context) {
             }
         }
         throw IllegalStateException("Too many redirects while downloading update APK")
+    }
+
+    private fun extractSigningSha256Set(pkgInfo: PackageInfo?): Set<String> {
+        if (pkgInfo == null) return emptySet()
+        return try {
+            val md = MessageDigest.getInstance("SHA-256")
+            val rawSigs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pkgInfo.signingInfo?.apkContentsSigners
+                    ?: pkgInfo.signingInfo?.signingCertificateHistory
+                    ?: emptyArray()
+            } else {
+                @Suppress("DEPRECATION")
+                pkgInfo.signatures ?: emptyArray()
+            }
+            rawSigs.map { sig ->
+                md.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+            }.toSet()
+        } catch (_: Exception) {
+            emptySet()
+        }
     }
 }

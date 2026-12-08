@@ -14,6 +14,9 @@ local.properties
 app/build/
 *.apk
 *.aab
+*.jks
+*.keystore
+keystore.properties
 emulator_*.png
 window_dump.xml
 prefs.xml

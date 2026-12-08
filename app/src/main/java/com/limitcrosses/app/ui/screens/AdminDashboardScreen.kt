@@ -48,6 +48,7 @@ fun AdminDashboardScreen(
     viewModel: AdminViewModel,
     authViewModel: AuthViewModel? = null,
     onBack: () -> Unit,
+    onNavigateToAbout: () -> Unit = {},
     onLoggedOut: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -97,6 +98,9 @@ fun AdminDashboardScreen(
                 actions = {
                     IconButton(onClick = { viewModel.refreshAll() }) {
                         Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh), tint = CosmicTextPrimary)
+                    }
+                    IconButton(onClick = onNavigateToAbout) {
+                        Icon(Icons.Default.Info, contentDescription = stringResource(R.string.about_title), tint = CosmicSecondary)
                     }
                     IconButton(onClick = { showLogoutDialog = true }) {
                         Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = stringResource(R.string.action_logout), tint = CosmicDanger)

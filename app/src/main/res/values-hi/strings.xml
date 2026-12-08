@@ -237,5 +237,16 @@
 
     <!-- Accessibility Service -->
     <string name="accessibility_service_description">दैनिक समय सीमा समाप्त होने के बाद फेसबुक, इंस्टाग्राम या स्नैपचैट को ब्लॉक करने के लिए एक्सेसिबिलिटी सेवा का उपयोग किया जाता है।</string>
+
+    <!-- About, App Updates & Share APK -->
+    <string name="about_title">ऐप परिचय और अपडेट</string>
+    <string name="about_tagline">सचेत डिजिटल सीमाएं — एकीकृत सोशल मीडिया नियंत्रण</string>
+    <string name="about_welcome_link">ऐप परिचय और अपडेट</string>
+    <string name="about_update_section_title">इन-ऐप सॉफ़्टवेयर अपडेट</string>
+    <string name="about_update_section_desc">GitHub से नए अपडेट जांचें और सीधे ऐप के भीतर से नया संस्करण इंस्टॉल करें।</string>
+    <string name="about_checking_updates">अपडेट की जांच की जा रही है…</string>
+    <string name="about_btn_check_updates">अपडेट जांचें</string>
+    <string name="about_share_apk_title">वर्तमान ऐप APK साझा करें</string>
+    <string name="about_share_apk_desc">अपने फ़ोन में इंस्टॉल किए गए वर्तमान ऐप APK को WhatsApp, Telegram, Quick Share, Bluetooth या किसी भी माध्यम से सीधे साझा करें।</string>
 </resources>
 

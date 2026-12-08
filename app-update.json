@@ -1,0 +1,8 @@
+{
+  "versionName": "1.0.9",
+  "versionCode": 10,
+  "apkUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/latest/download/LimitCrosses-debug.apk",
+  "releaseNotes": "New Features in v1.0.9:\n• Added About & Updates section accessible from Welcome, Dashboard, Settings & Admin Console.\n• Added In-App Check for Updates & Direct APK Self-Installer.\n• Added 1-Tap Direct APK Sharing via WhatsApp, Telegram, Quick Share, Bluetooth, Email, or any mode.",
+  "releaseUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/latest",
+  "apkSizeBytes": 24140156
+}

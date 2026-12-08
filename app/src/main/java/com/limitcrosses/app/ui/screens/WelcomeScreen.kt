@@ -28,6 +28,7 @@ fun WelcomeScreen(
     onNavigateToLogin: () -> Unit,
     onNavigateToInvite: () -> Unit,
     onNavigateToBootstrap: () -> Unit,
+    onNavigateToAbout: () -> Unit = {},
     onNavigateToPrivacy: () -> Unit
 ) {
     Scaffold(
@@ -197,14 +198,30 @@ fun WelcomeScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            TextButton(
-                onClick = onNavigateToPrivacy
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = stringResource(R.string.nav_privacy),
-                    color = CosmicSecondary,
-                    fontSize = 12.sp
-                )
+                TextButton(
+                    onClick = onNavigateToAbout
+                ) {
+                    Text(
+                        text = stringResource(R.string.about_welcome_link),
+                        color = CosmicPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                TextButton(
+                    onClick = onNavigateToPrivacy
+                ) {
+                    Text(
+                        text = stringResource(R.string.nav_privacy),
+                        color = CosmicSecondary,
+                        fontSize = 12.sp
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))

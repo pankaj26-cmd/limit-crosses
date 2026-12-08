@@ -27,6 +27,7 @@ fun LimitCrossesNavGraph(
     val adminViewModel: AdminViewModel = koinViewModel()
     val cosmosViewModel: CosmosViewModel = koinViewModel()
     val settingsViewModel: SettingsViewModel = koinViewModel()
+    val aboutViewModel: AboutViewModel = koinViewModel()
 
     NavHost(
         navController = navController,
@@ -37,6 +38,7 @@ fun LimitCrossesNavGraph(
                 onNavigateToLogin = { navController.navigate(Screen.Login.route) },
                 onNavigateToInvite = { navController.navigate(Screen.InviteAcceptance.route) },
                 onNavigateToBootstrap = { navController.navigate(Screen.AdminBootstrap.route) },
+                onNavigateToAbout = { navController.navigate(Screen.About.route) },
                 onNavigateToPrivacy = { navController.navigate(Screen.Privacy.route) }
             )
         }
@@ -153,6 +155,7 @@ fun LimitCrossesNavGraph(
                 onNavigateToUsage = { navController.navigate(Screen.UsageDetails.route) },
                 onNavigateToCosmos = { navController.navigate(Screen.LearnCosmos.route) },
                 onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
+                onNavigateToAbout = { navController.navigate(Screen.About.route) },
                 onNavigateToAdmin = { navController.navigate(Screen.AdminDashboard.route) },
                 onNavigateToPuzzles = { navController.navigate(Screen.PuzzleLevels.route) },
                 onNavigateToLimitReached = { navController.navigate(Screen.LimitReached.route) },
@@ -235,6 +238,7 @@ fun LimitCrossesNavGraph(
                         navController.navigate(Screen.Welcome.route)
                     }
                 },
+                onNavigateToAbout = { navController.navigate(Screen.About.route) },
                 onLoggedOut = {
                     navController.navigate(Screen.Welcome.route) {
                         popUpTo(0) { inclusive = true }
@@ -254,7 +258,9 @@ fun LimitCrossesNavGraph(
             SettingsScreen(
                 settingsViewModel = settingsViewModel,
                 authViewModel = authViewModel,
+                aboutViewModel = aboutViewModel,
                 onBack = { navController.popBackStack() },
+                onNavigateToAbout = { navController.navigate(Screen.About.route) },
                 onNavigateToPrivacy = { navController.navigate(Screen.Privacy.route) },
                 onLoggedOut = {
                     navController.navigate(Screen.Welcome.route) {
@@ -266,6 +272,14 @@ fun LimitCrossesNavGraph(
                         popUpTo(0) { inclusive = true }
                     }
                 }
+            )
+        }
+
+        composable(Screen.About.route) {
+            AboutScreen(
+                aboutViewModel = aboutViewModel,
+                onBack = { navController.popBackStack() },
+                onNavigateToPrivacy = { navController.navigate(Screen.Privacy.route) }
             )
         }
 

@@ -1,11 +1,15 @@
 package com.limitcrosses.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,8 +22,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limitcrosses.app.R
 import com.limitcrosses.app.core.model.UserRole
+import com.limitcrosses.app.platform.update.UpdateState
 import com.limitcrosses.app.ui.components.DeviceSetupGuideDialog
 import com.limitcrosses.app.ui.theme.*
+import com.limitcrosses.app.ui.viewmodel.AboutViewModel
 import com.limitcrosses.app.ui.viewmodel.AuthViewModel
 import com.limitcrosses.app.ui.viewmodel.SettingsViewModel
 
@@ -28,12 +34,16 @@ import com.limitcrosses.app.ui.viewmodel.SettingsViewModel
 fun SettingsScreen(
     settingsViewModel: SettingsViewModel,
     authViewModel: AuthViewModel,
+    aboutViewModel: AboutViewModel,
     onBack: () -> Unit,
+    onNavigateToAbout: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
     onLoggedOut: () -> Unit,
     onAccountDeleted: () -> Unit
 ) {
     val uiState by settingsViewModel.uiState.collectAsState()
+    val updateState by aboutViewModel.updateState.collectAsState()
+    val shareState by aboutViewModel.shareState.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     var showDeviceGuideDialog by remember { mutableStateOf(false) }
 
@@ -44,7 +54,7 @@ fun SettingsScreen(
                 title = { Text(stringResource(R.string.settings_title), color = CosmicTextPrimary) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.action_back), tint = CosmicTextPrimary)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back), tint = CosmicTextPrimary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = CosmicBackground)
@@ -304,6 +314,95 @@ fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(20.dp))
+
+            // About, In-App Updates & Share APK Section
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onNavigateToAbout() },
+                shape = RoundedCornerShape(14.dp),
+                color = CosmicCard,
+                border = BorderStroke(
+                    1.dp,
+                    if (updateState is UpdateState.UpdateAvailable) CosmicSuccess else CosmicPrimary.copy(alpha = 0.5f)
+                )
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(R.string.about_title),
+                                    fontWeight = FontWeight.Bold,
+                                    color = CosmicTextPrimary
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = CosmicPrimary.copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = "v${aboutViewModel.currentVersionName}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = CosmicPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = when (val st = updateState) {
+                                    is UpdateState.UpdateAvailable -> "New update v${st.release.versionName} available! Tap to install."
+                                    is UpdateState.UpToDate -> "Up to date • Check for updates or share APK"
+                                    else -> "Check for app updates or share current APK directly"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (updateState is UpdateState.UpdateAvailable) CosmicSuccess else CosmicTextSecondary
+                            )
+                        }
+                        IconButton(onClick = onNavigateToAbout) {
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = CosmicSecondary)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onNavigateToAbout,
+                            modifier = Modifier.weight(1f).height(38.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, CosmicSecondary),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicSecondary)
+                        ) {
+                            Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Check Updates", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Button(
+                            onClick = { aboutViewModel.shareCurrentApk() },
+                            enabled = !shareState.isPreparingApkShare,
+                            modifier = Modifier.weight(1f).height(38.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CosmicPrimary)
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Share APK", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Privacy Policy Link
             Surface(

@@ -5,6 +5,7 @@ import com.limitcrosses.app.data.remote.BackendClient
 import com.limitcrosses.app.data.remote.LocalMockBackendEngine
 import com.limitcrosses.app.data.repository.*
 import com.limitcrosses.app.domain.repository.*
+import com.limitcrosses.app.platform.update.AppUpdateManager
 import com.limitcrosses.app.platform.usage.UsageStatsHelper
 import com.limitcrosses.app.ui.viewmodel.*
 import org.koin.android.ext.koin.androidContext
@@ -15,6 +16,7 @@ val appModule = module {
     // Local storage & platform helpers
     single { LocalDataStorage(androidContext()) }
     single { UsageStatsHelper(androidContext()) }
+    single { AppUpdateManager(androidContext()) }
 
     // Backend Client (defaults to LocalMockBackendEngine which handles both offline & simulated backend rules)
     single<BackendClient> { LocalMockBackendEngine(get(), get()) }
@@ -38,5 +40,6 @@ val appModule = module {
     viewModel { AdminViewModel(get(), get(), get(), get()) }
     viewModel { CosmosViewModel(get()) }
     viewModel { SettingsViewModel(get(), get()) }
+    viewModel { AboutViewModel(get()) }
 }
 

@@ -46,6 +46,7 @@ fun DashboardScreen(
     onNavigateToUsage: () -> Unit,
     onNavigateToCosmos: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    onNavigateToAbout: () -> Unit = {},
     onNavigateToAdmin: () -> Unit,
     onNavigateToPuzzles: () -> Unit,
     onNavigateToLimitReached: () -> Unit,
@@ -702,6 +703,28 @@ fun DashboardScreen(
                     fontWeight = FontWeight.Medium,
                     fontSize = 13.sp,
                     color = CosmicTextSecondary
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // About, Updates & Share APK Shortcut
+            OutlinedButton(
+                onClick = onNavigateToAbout,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicSecondary),
+                border = BorderStroke(1.dp, CosmicPrimary.copy(alpha = 0.6f))
+            ) {
+                Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = CosmicSecondary, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "About • Check Updates & Share APK (v${com.limitcrosses.app.BuildConfig.VERSION_NAME})",
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    color = CosmicTextPrimary
                 )
             }
 

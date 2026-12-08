@@ -241,5 +241,16 @@
 
     <!-- Accessibility Service -->
     <string name="accessibility_service_description">Limit Crosses uses Accessibility to detect when Facebook, Instagram, or Snapchat is opened after your daily usage limit has expired, immediately redirecting you to mindful cognitive puzzle challenges.</string>
+
+    <!-- About, App Updates & Share APK -->
+    <string name="about_title">About &amp; Updates</string>
+    <string name="about_tagline">Mindful Digital Boundaries — Unified Social Usage Control</string>
+    <string name="about_welcome_link">About &amp; Updates</string>
+    <string name="about_update_section_title">In-App Software Updates</string>
+    <string name="about_update_section_desc">Check for new enhancements from GitHub and install updates directly inside Limit Crosses.</string>
+    <string name="about_checking_updates">Checking GitHub for updates…</string>
+    <string name="about_btn_check_updates">Check for Updates</string>
+    <string name="about_share_apk_title">Share Current App APK</string>
+    <string name="about_share_apk_desc">Send the currently installed APK directly via WhatsApp, Telegram, Quick Share, Bluetooth, Gmail, or any app on your phone.</string>
 </resources>
 

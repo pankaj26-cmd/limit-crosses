@@ -272,9 +272,9 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // App UI Architecture Switcher (All 6 UIs + Nothing OS Style)
+            // App UI Architecture Switcher (All 10 UIs + Nothing OS Style)
             Text(
-                text = "App UI Layout & Style (6 Designs)",
+                text = "App UI Layout & Style (${AppUiStyle.entries.size} Designs)",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = CosmicTextPrimary
@@ -283,7 +283,7 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = "Switch between all 6 unique UI designs anytime. Also controls the 2.5s opening animation on next launch.",
+                text = "Switch between all ${AppUiStyle.entries.size} unique UI designs anytime. Also controls the 2.5s opening animation on next launch.",
                 style = MaterialTheme.typography.bodySmall,
                 color = CosmicTextSecondary
             )

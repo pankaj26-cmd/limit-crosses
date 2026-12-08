@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -26,6 +28,7 @@ import com.limitcrosses.app.ui.theme.LocalIsDarkTheme
 import com.limitcrosses.app.ui.theme.LocalThemeMode
 import com.limitcrosses.app.ui.theme.LocalUiStyle
 import kotlinx.coroutines.delay
+import kotlin.math.sin
 import kotlin.random.Random
 
 data class RealCosmicScene(
@@ -327,6 +330,101 @@ fun CosmicBackgroundContainer(
                         radius = size.width * 0.42f,
                         center = Offset(size.width * 0.5f, size.height * 0.26f),
                         style = Stroke(width = 2f)
+                    )
+                }
+            }
+
+            AppUiStyle.RETRO_PIXEL -> {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    // Subtle CRT horizontal scanlines + floating 8-bit square pixels
+                    val lineCol = outlineCol.copy(alpha = if (isDark) 0.18f else 0.14f)
+                    var y = 0f
+                    while (y < size.height) {
+                        drawLine(lineCol, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                        y += 14f
+                    }
+                    val block = 12f
+                    listOf(
+                        Offset(size.width * 0.12f, size.height * 0.14f),
+                        Offset(size.width * 0.84f, size.height * 0.22f),
+                        Offset(size.width * 0.18f, size.height * 0.68f),
+                        Offset(size.width * 0.78f, size.height * 0.78f)
+                    ).forEachIndexed { idx, pt ->
+                        drawRect(
+                            color = (if (idx % 2 == 0) primaryCol else secondaryCol).copy(alpha = 0.22f),
+                            topLeft = pt,
+                            size = Size(block, block)
+                        )
+                    }
+                }
+            }
+
+            AppUiStyle.E_INK_PAPER -> {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    // Kindle/Notebook vertical margin line + subtle ruled reader guide lines
+                    val ruleCol = outlineCol.copy(alpha = if (isDark) 0.26f else 0.38f)
+                    drawLine(
+                        color = primaryCol.copy(alpha = 0.28f),
+                        start = Offset(32f, 0f),
+                        end = Offset(32f, size.height),
+                        strokeWidth = 1.5f
+                    )
+                    var y = 120f
+                    while (y < size.height) {
+                        drawLine(ruleCol, Offset(0f, y), Offset(size.width, y), strokeWidth = 0.75f)
+                        y += 56f
+                    }
+                }
+            }
+
+            AppUiStyle.NEUMORPHIC -> {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    // Tactile soft clay ambient gradient pillows
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(primaryCol.copy(alpha = if (isDark) 0.18f else 0.14f), Color.Transparent),
+                            center = Offset(size.width * 0.2f, size.height * 0.15f),
+                            radius = size.width * 0.6f
+                        ),
+                        radius = size.width * 0.6f,
+                        center = Offset(size.width * 0.2f, size.height * 0.15f)
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(secondaryCol.copy(alpha = if (isDark) 0.14f else 0.12f), Color.Transparent),
+                            center = Offset(size.width * 0.85f, size.height * 0.72f),
+                            radius = size.width * 0.55f
+                        ),
+                        radius = size.width * 0.55f,
+                        center = Offset(size.width * 0.85f, size.height * 0.72f)
+                    )
+                }
+            }
+
+            AppUiStyle.AURORA_WAVE -> {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    // Flowing northern lights horizon ribbons
+                    val path1 = Path().apply {
+                        moveTo(0f, size.height * 0.22f)
+                        var x = 0f
+                        while (x <= size.width) {
+                            val dy = sin(x * 0.008f) * 44f
+                            lineTo(x, size.height * 0.22f + dy)
+                            x += 18f
+                        }
+                        lineTo(size.width, 0f)
+                        lineTo(0f, 0f)
+                        close()
+                    }
+                    drawPath(
+                        path = path1,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                primaryCol.copy(alpha = if (isDark) 0.22f else 0.16f),
+                                secondaryCol.copy(alpha = if (isDark) 0.12f else 0.08f),
+                                Color.Transparent
+                            )
+                        )
                     )
                 }
             }

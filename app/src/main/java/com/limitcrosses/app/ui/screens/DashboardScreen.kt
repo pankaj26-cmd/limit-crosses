@@ -166,8 +166,8 @@ fun DashboardScreen(
                         CosmicSurface
                     },
                     shape = when (currentUiStyle) {
-                        AppUiStyle.ZEN, AppUiStyle.NOTHING_OS -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-                        AppUiStyle.SWISS -> RoundedCornerShape(0.dp)
+                        AppUiStyle.ZEN, AppUiStyle.NOTHING_OS, AppUiStyle.NEUMORPHIC -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                        AppUiStyle.SWISS, AppUiStyle.E_INK_PAPER, AppUiStyle.RETRO_PIXEL -> RoundedCornerShape(0.dp)
                         else -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
                     },
                     border = BorderStroke(1.dp, CosmicCardBorder)
@@ -194,7 +194,7 @@ fun DashboardScreen(
                                     .padding(horizontal = 12.dp, vertical = 4.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                if (currentUiStyle == AppUiStyle.SWISS || currentUiStyle == AppUiStyle.NOTHING_OS) {
+                                if (currentUiStyle == AppUiStyle.SWISS || currentUiStyle == AppUiStyle.NOTHING_OS || currentUiStyle == AppUiStyle.RETRO_PIXEL || currentUiStyle == AppUiStyle.E_INK_PAPER) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (isActive) {
                                             Box(

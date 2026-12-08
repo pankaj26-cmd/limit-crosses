@@ -79,8 +79,8 @@ fun WhatsNewDemoScreen(
             ),
             DemoFeatureSlide(
                 badge = "THEMES & ADMIN BONUS • 6 OF 6",
-                title = "6 Switchable UIs & Up to 2h Admin Extensions",
-                description = "Pick Nothing OS Glyph, Bento, Spatial, Zen, Cockpit, or Swiss Matrix with paired 2.5s opening animations, plus Admin +120m (2h) bonus extensions.",
+                title = "10 Switchable UIs & Up to 2h Admin Extensions",
+                description = "Pick Nothing OS Glyph, Arcade 8-Bit, E-Ink Kindle, Liquid Pastel Clay, Boreal Aurora Wave, Bento, Spatial, Zen, Cockpit, or Swiss Matrix with paired 2.5s animations.",
                 howItWorks = "Try switching live themes or simulating an Admin bonus below right now!",
                 icon = Icons.Default.Palette
             )

@@ -63,7 +63,7 @@ fun UiStylePickerScreen(
                     }
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Pick any of 6 unique designs. Your choice updates every screen & next launch animation.",
+                        text = "Pick any of ${AppUiStyle.entries.size} unique designs. Your choice updates every screen & next launch animation.",
                         style = MaterialTheme.typography.bodySmall,
                         color = CosmicTextSecondary
                     )

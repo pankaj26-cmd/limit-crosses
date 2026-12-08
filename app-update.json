@@ -1,8 +1,8 @@
 {
-  "versionName": "2.1.1",
-  "versionCode": 13,
-  "apkUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.1.1/LimitCrosses-release.apk",
-  "releaseNotes": "Release v2.1.1:\n• Fixed In-App Updater HTTP 404 download error with automatic multi-asset & GitHub Releases fallback.\n• Real 7-Day Usage History & Discipline Streaks.\n• Bedtime / Focus Blackout Schedule Lock + Admin Remote 'Freeze Now' Override.\n• Expandable Extra Apps Pool (YouTube, X, Reddit, Threads, TikTok, Chrome) with Explicit User Opt-In Toggles.\n• Live Status Bar Countdown, Home Screen Widgets & QR Code Invite/Sync Scanner.",
-  "releaseUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/tag/v2.1.1",
-  "apkSizeBytes": 17992971
+  "versionName": "2.2.0",
+  "versionCode": 14,
+  "apkUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.2.0/LimitCrosses-release.apk",
+  "releaseNotes": "Release v2.2.0:\n• Expanded from 6 to 10 Full UI Architectures + Paired 2.5s Launch Animations & Widgets: Added Arcade 8-Bit Quest, E-Ink Kindle Journal, Liquid Pastel Clay, and Boreal Aurora Wave alongside Nothing OS Glyph, Bento, Spatial, Zen, Cockpit HUD, and Swiss Matrix.\n• Fixed In-App Updater HTTP 404 with multi-asset fallback.\n• Real 7-Day Usage History, Discipline Streaks, Bedtime/Focus Blackout, Admin Freeze Now, Opt-In Extra Apps, Live Countdown & QR Scanner.",
+  "releaseUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/tag/v2.2.0",
+  "apkSizeBytes": 18025739
 }

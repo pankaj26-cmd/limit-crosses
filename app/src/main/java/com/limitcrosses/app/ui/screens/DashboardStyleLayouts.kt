@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
@@ -32,6 +33,7 @@ import com.limitcrosses.app.core.model.AppUsageInfo
 import com.limitcrosses.app.core.model.CombinedUsageReport
 import com.limitcrosses.app.ui.components.styleCornerRadius
 import com.limitcrosses.app.ui.theme.*
+import kotlin.math.sin
 
 private fun brandColorForPackage(pkg: String, fallback: Color, snapColor: Color): Color = when (pkg) {
     "com.facebook.katana" -> BrandFacebook
@@ -235,6 +237,62 @@ fun StyledDashboardBody(
                 remainingMin = remainingMin,
                 resetTimerStr = resetTimerStr,
                 activeBonusMinutes = activeBonusMinutes,
+                isTrackingActive = isTrackingActive,
+                onNavigateToUsage = onNavigateToUsage,
+                onNavigateToPuzzles = onNavigateToPuzzles,
+                onNavigateToCosmos = onNavigateToCosmos,
+                onNavigateToPermissions = onNavigateToPermissions,
+                onNavigateToAbout = onNavigateToAbout
+            )
+
+            AppUiStyle.RETRO_PIXEL -> RetroPixelDashboardContent(
+                apps = apps,
+                limitMin = limitMin,
+                totalUsedMin = totalUsedMin,
+                remainingMin = remainingMin,
+                resetTimerStr = resetTimerStr,
+                activeBonusMinutes = activeBonusMinutes,
+                isTrackingActive = isTrackingActive,
+                onNavigateToUsage = onNavigateToUsage,
+                onNavigateToPuzzles = onNavigateToPuzzles,
+                onNavigateToCosmos = onNavigateToCosmos,
+                onNavigateToPermissions = onNavigateToPermissions,
+                onNavigateToAbout = onNavigateToAbout
+            )
+
+            AppUiStyle.E_INK_PAPER -> EInkPaperDashboardContent(
+                apps = apps,
+                limitMin = limitMin,
+                totalUsedMin = totalUsedMin,
+                remainingMin = remainingMin,
+                resetTimerStr = resetTimerStr,
+                onNavigateToUsage = onNavigateToUsage,
+                onNavigateToPuzzles = onNavigateToPuzzles,
+                onNavigateToCosmos = onNavigateToCosmos,
+                onNavigateToPermissions = onNavigateToPermissions,
+                onNavigateToAbout = onNavigateToAbout
+            )
+
+            AppUiStyle.NEUMORPHIC -> NeumorphicDashboardContent(
+                apps = apps,
+                limitMin = limitMin,
+                totalUsedMin = totalUsedMin,
+                remainingMin = remainingMin,
+                resetTimerStr = resetTimerStr,
+                activeBonusMinutes = activeBonusMinutes,
+                onNavigateToUsage = onNavigateToUsage,
+                onNavigateToPuzzles = onNavigateToPuzzles,
+                onNavigateToCosmos = onNavigateToCosmos,
+                onNavigateToPermissions = onNavigateToPermissions,
+                onNavigateToAbout = onNavigateToAbout
+            )
+
+            AppUiStyle.AURORA_WAVE -> AuroraWaveDashboardContent(
+                apps = apps,
+                limitMin = limitMin,
+                totalUsedMin = totalUsedMin,
+                remainingMin = remainingMin,
+                resetTimerStr = resetTimerStr,
                 isTrackingActive = isTrackingActive,
                 onNavigateToUsage = onNavigateToUsage,
                 onNavigateToPuzzles = onNavigateToPuzzles,
@@ -1147,5 +1205,638 @@ private fun NothingOsDashboardContent(
 
     TextButton(onClick = onNavigateToCosmos, modifier = Modifier.fillMaxWidth()) {
         Text("EXPLORE COSMOS ARCHIVE →", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = CosmicTextMuted)
+    }
+}
+
+// =========================================================================
+// 7. ARCADE 8-BIT QUEST (RETRO_PIXEL): RPG Stamina Blocks + Pixel Frame
+// =========================================================================
+@Composable
+private fun RetroPixelDashboardContent(
+    apps: List<AppUsageInfo>,
+    limitMin: Int,
+    totalUsedMin: Int,
+    remainingMin: Int,
+    resetTimerStr: String,
+    activeBonusMinutes: Int,
+    isTrackingActive: Boolean,
+    onNavigateToUsage: () -> Unit,
+    onNavigateToPuzzles: () -> Unit,
+    onNavigateToCosmos: () -> Unit,
+    onNavigateToPermissions: () -> Unit,
+    onNavigateToAbout: () -> Unit
+) {
+    val hpFrac = if (limitMin > 0) (remainingMin.toFloat() / limitMin.toFloat()).coerceIn(0f, 1f) else 0f
+    val totalBlocks = 10
+    val litBlocks = (hpFrac * totalBlocks).toInt().coerceIn(0, totalBlocks)
+
+    // RPG Player Status Frame
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable { onNavigateToUsage() },
+        shape = RoundedCornerShape(2.dp),
+        color = CosmicCard,
+        border = BorderStroke(2.dp, CosmicPrimary)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "PLAYER 1 // STAMINA",
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 12.sp,
+                    color = CosmicSecondary
+                )
+                Text(
+                    text = if (isTrackingActive) "[SHIELD ON]" else "[SHIELD OFF]",
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    color = if (isTrackingActive) CosmicPrimary else CosmicDanger,
+                    modifier = Modifier.clickable { onNavigateToPermissions() }
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "${remainingMin}M LEFT",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Black,
+                    color = CosmicPrimary
+                )
+                Text(
+                    text = "USED ${totalUsedMin}M/${limitMin}M",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = CosmicTextSecondary
+                )
+            }
+
+            // Segmented 8-Bit Energy Bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                for (i in 0 until totalBlocks) {
+                    val lit = i < litBlocks
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(14.dp)
+                            .background(
+                                if (lit) {
+                                    if (remainingMin <= 5) CosmicDanger else CosmicPrimary
+                                } else {
+                                    CosmicCardBorder
+                                }
+                            )
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (activeBonusMinutes > 0) "+${activeBonusMinutes}M POWER-UP" else "NO BONUS ACTIVE",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    color = CosmicSecondary
+                )
+                Text(
+                    text = "RESET ${resetTimerStr.ifBlank { "12:00 AM" }}",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    color = CosmicTextMuted
+                )
+            }
+        }
+    }
+
+    // Quest Monsters / Monitored Apps Table
+    apps.forEach { app ->
+        val usedFrac = if (limitMin > 0) (app.usageSeconds.toFloat() / (limitMin * 60f)).coerceIn(0f, 1f) else 0f
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(2.dp),
+            color = CosmicSurface,
+            border = BorderStroke(1.5.dp, CosmicCardBorder)
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "> ${app.displayName.uppercase()}",
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = CosmicTextPrimary
+                    )
+                    Text(
+                        text = formatAppDuration(app.usageSeconds).uppercase(),
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 13.sp,
+                        color = CosmicSecondary
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .background(CosmicCardBorder)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(usedFrac)
+                            .fillMaxHeight()
+                            .background(CosmicPrimary)
+                    )
+                }
+            }
+        }
+    }
+
+    // Retro Command Menu
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = onNavigateToPuzzles,
+            modifier = Modifier.weight(1f).height(46.dp),
+            shape = RoundedCornerShape(2.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = CosmicPrimary)
+        ) {
+            Text("[+PUZZLES]", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimary)
+        }
+        OutlinedButton(
+            onClick = onNavigateToCosmos,
+            modifier = Modifier.weight(1f).height(46.dp),
+            shape = RoundedCornerShape(2.dp),
+            border = BorderStroke(1.5.dp, CosmicSecondary)
+        ) {
+            Text("[COSMOS]", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = CosmicSecondary)
+        }
+        OutlinedButton(
+            onClick = onNavigateToAbout,
+            modifier = Modifier.weight(0.85f).height(46.dp),
+            shape = RoundedCornerShape(2.dp),
+            border = BorderStroke(1.5.dp, CosmicCardBorder)
+        ) {
+            Text("[INFO]", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = CosmicTextPrimary)
+        }
+    }
+}
+
+// =========================================================================
+// 8. E-INK KINDLE JOURNAL (E_INK_PAPER): Serif Editorial + Ruled Index
+// =========================================================================
+@Composable
+private fun EInkPaperDashboardContent(
+    apps: List<AppUsageInfo>,
+    limitMin: Int,
+    totalUsedMin: Int,
+    remainingMin: Int,
+    resetTimerStr: String,
+    onNavigateToUsage: () -> Unit,
+    onNavigateToPuzzles: () -> Unit,
+    onNavigateToCosmos: () -> Unit,
+    onNavigateToPermissions: () -> Unit,
+    onNavigateToAbout: () -> Unit
+) {
+    // Editorial PaperMasthead
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onNavigateToUsage() }
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = "DAILY DIGITAL LEDGER • FOCUS EDITION",
+            fontFamily = FontFamily.Serif,
+            fontSize = 11.sp,
+            letterSpacing = 1.4.sp,
+            color = CosmicPrimary,
+            fontWeight = FontWeight.Bold
+        )
+        HorizontalDivider(thickness = 2.dp, color = CosmicTextPrimary)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(
+                    text = "$remainingMin min",
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 44.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = CosmicTextPrimary
+                )
+                Text(
+                    text = "remaining in today's allowance",
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 13.sp,
+                    color = CosmicTextSecondary
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = "$totalUsedMin / $limitMin min",
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = CosmicPrimary
+                )
+                Text(
+                    text = "Resets ${resetTimerStr.ifBlank { "midnight" }}",
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 11.sp,
+                    color = CosmicTextMuted
+                )
+            }
+        }
+        HorizontalDivider(thickness = 1.dp, color = CosmicCardBorder)
+    }
+
+    // Ruled Index Ledger of Monitored Apps
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(0.dp),
+        color = CosmicSurface,
+        border = BorderStroke(1.dp, CosmicCardBorder)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("INDEX OF MONITORED APPS", fontFamily = FontFamily.Serif, fontSize = 10.sp, letterSpacing = 1.2.sp, color = CosmicTextMuted)
+                Text("TIME LOG", fontFamily = FontFamily.Serif, fontSize = 10.sp, letterSpacing = 1.2.sp, color = CosmicTextMuted)
+            }
+            HorizontalDivider(color = CosmicCardBorder)
+            apps.forEachIndexed { idx, app ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${idx + 1}.  ${app.displayName}",
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 15.sp,
+                        color = CosmicTextPrimary
+                    )
+                    Text(
+                        text = formatAppDuration(app.usageSeconds),
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = CosmicPrimary
+                    )
+                }
+                if (idx < apps.lastIndex) {
+                    HorizontalDivider(color = CosmicCardBorder.copy(alpha = 0.55f))
+                }
+            }
+        }
+    }
+
+    // Editorial Bookmarks Footer
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(
+            onClick = onNavigateToPuzzles,
+            modifier = Modifier.weight(1f).height(46.dp),
+            shape = RoundedCornerShape(0.dp),
+            border = BorderStroke(1.dp, CosmicPrimary)
+        ) {
+            Text("Mental Trivia", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = CosmicPrimary)
+        }
+        OutlinedButton(
+            onClick = onNavigateToCosmos,
+            modifier = Modifier.weight(1f).height(46.dp),
+            shape = RoundedCornerShape(0.dp),
+            border = BorderStroke(1.dp, CosmicSecondary)
+        ) {
+            Text("Cosmos Study", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = CosmicSecondary)
+        }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        TextButton(onClick = onNavigateToPermissions) {
+            Text("Device Permissions →", fontFamily = FontFamily.Serif, fontSize = 12.sp, color = CosmicTextSecondary)
+        }
+        TextButton(onClick = onNavigateToAbout) {
+            Text("Updates & Edition Notes →", fontFamily = FontFamily.Serif, fontSize = 12.sp, color = CosmicPrimary)
+        }
+    }
+}
+
+// =========================================================================
+// 9. LIQUID PASTEL CLAY (NEUMORPHIC): Soft Pillows + Plush Rim Capsules
+// =========================================================================
+@Composable
+private fun NeumorphicDashboardContent(
+    apps: List<AppUsageInfo>,
+    limitMin: Int,
+    totalUsedMin: Int,
+    remainingMin: Int,
+    resetTimerStr: String,
+    activeBonusMinutes: Int,
+    onNavigateToUsage: () -> Unit,
+    onNavigateToPuzzles: () -> Unit,
+    onNavigateToCosmos: () -> Unit,
+    onNavigateToPermissions: () -> Unit,
+    onNavigateToAbout: () -> Unit
+) {
+    val remFrac = if (limitMin > 0) (remainingMin.toFloat() / limitMin.toFloat()).coerceIn(0f, 1f) else 0f
+
+    // Sculpted Plush Clay Hero
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable { onNavigateToUsage() },
+        shape = RoundedCornerShape(28.dp),
+        color = CosmicSurface,
+        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.16f)),
+        shadowElevation = 8.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(104.dp)
+                    .clip(CircleShape)
+                    .background(CosmicCard),
+                contentAlignment = Alignment.Center
+            ) {
+                val track = CosmicCardBorder
+                val fill = CosmicPrimary
+                Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                    drawArc(track, 0f, 360f, false, style = Stroke(11.dp.toPx(), cap = StrokeCap.Round))
+                    drawArc(fill, -90f, 360f * remFrac, false, style = Stroke(11.dp.toPx(), cap = StrokeCap.Round))
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("${remainingMin}m", fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = CosmicTextPrimary)
+                    Text("left", fontSize = 11.sp, color = CosmicTextMuted)
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Soft Balance Clay", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = CosmicTextPrimary)
+                Text("$totalUsedMin of $limitMin min spent", fontSize = 13.sp, color = CosmicPrimary, fontWeight = FontWeight.SemiBold)
+                Surface(
+                    shape = CircleShape,
+                    color = CosmicCard
+                ) {
+                    Text(
+                        text = if (activeBonusMinutes > 0) "+${activeBonusMinutes}m bonus • ${resetTimerStr.ifBlank { "12:00 AM" }}" else "Resets ${resetTimerStr.ifBlank { "midnight" }}",
+                        fontSize = 11.sp,
+                        color = CosmicTextSecondary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    // Tactile Chunky Bubble Bars per App
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        apps.forEach { app ->
+            val frac = if (limitMin > 0) (app.usageSeconds.toFloat() / (limitMin * 60f)).coerceIn(0f, 1f) else 0f
+            val dotColor = brandColorForPackage(app.packageName, CosmicPrimary, CosmicSecondary)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(26.dp),
+                color = CosmicSurface,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                shadowElevation = 4.dp
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(dotColor))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(app.displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = CosmicTextPrimary)
+                        }
+                        Text(formatAppDuration(app.usageSeconds), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CosmicPrimary)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { frac },
+                        modifier = Modifier.fillMaxWidth().height(9.dp).clip(CircleShape),
+                        color = dotColor,
+                        trackColor = CosmicCardBorder.copy(alpha = 0.55f)
+                    )
+                }
+            }
+        }
+    }
+
+    // Squishy Pill Action Capsules
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Button(
+            onClick = onNavigateToPuzzles,
+            modifier = Modifier.weight(1f).height(52.dp),
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(containerColor = CosmicPrimary)
+        ) {
+            Text("Play Puzzles", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimary)
+        }
+        Button(
+            onClick = onNavigateToAbout,
+            modifier = Modifier.weight(1f).height(52.dp),
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(containerColor = CosmicSecondary)
+        ) {
+            Text("Updates & Share", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSecondary)
+        }
+    }
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        TextButton(onClick = onNavigateToCosmos) { Text("Cosmos Explorer", color = CosmicTextSecondary, fontSize = 12.sp) }
+        TextButton(onClick = onNavigateToPermissions) { Text("Permissions", color = CosmicTextSecondary, fontSize = 12.sp) }
+    }
+}
+
+// =========================================================================
+// 10. BOREAL AURORA WAVE (AURORA_WAVE): Oscillating Horizon + Glass Waterfall
+// =========================================================================
+@Composable
+private fun AuroraWaveDashboardContent(
+    apps: List<AppUsageInfo>,
+    limitMin: Int,
+    totalUsedMin: Int,
+    remainingMin: Int,
+    resetTimerStr: String,
+    isTrackingActive: Boolean,
+    onNavigateToUsage: () -> Unit,
+    onNavigateToPuzzles: () -> Unit,
+    onNavigateToCosmos: () -> Unit,
+    onNavigateToPermissions: () -> Unit,
+    onNavigateToAbout: () -> Unit
+) {
+    val waveTransition = rememberInfiniteTransition(label = "aurora_wave")
+    val phase by waveTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * Math.PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
+        label = "phase"
+    )
+    val remFrac = if (limitMin > 0) (remainingMin.toFloat() / limitMin.toFloat()).coerceIn(0f, 1f) else 0f
+
+    // Boreal Oscillating Horizon Card
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable { onNavigateToUsage() },
+        shape = RoundedCornerShape(22.dp),
+        color = CosmicCard.copy(alpha = 0.9f),
+        border = BorderStroke(1.dp, CosmicPrimary.copy(alpha = 0.45f))
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().height(166.dp)) {
+            val wavePrimary = CosmicPrimary
+            val waveSecondary = CosmicSecondary
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val amp = 14f + 20f * remFrac
+                for (band in 0..1) {
+                    val p = Path()
+                    val yBase = size.height * (0.64f + band * 0.12f)
+                    p.moveTo(0f, size.height)
+                    p.lineTo(0f, yBase)
+                    var x = 0f
+                    while (x <= size.width) {
+                        val y = yBase + sin(x * 0.015f + phase + band * 1.3f) * amp
+                        p.lineTo(x, y)
+                        x += 12f
+                    }
+                    p.lineTo(size.width, size.height)
+                    p.close()
+                    drawPath(
+                        path = p,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                (if (band == 0) wavePrimary else waveSecondary).copy(alpha = 0.28f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.fillMaxSize().padding(18.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "BOREAL FLUX HORIZON",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.4.sp,
+                        color = CosmicPrimary
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isTrackingActive) CosmicPrimary.copy(alpha = 0.18f) else CosmicDanger.copy(alpha = 0.18f),
+                        modifier = Modifier.clickable { onNavigateToPermissions() }
+                    ) {
+                        Text(
+                            text = if (isTrackingActive) "SHIELD ACTIVE" else "ENABLE ACCESS",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isTrackingActive) CosmicPrimary else CosmicDanger,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column {
+                        Text("${remainingMin}m left", fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = CosmicTextPrimary)
+                        Text("${totalUsedMin}m used of ${limitMin}m daily cap", fontSize = 12.sp, color = CosmicTextSecondary)
+                    }
+                    Text("Reset ${resetTimerStr.ifBlank { "midnight" }}", fontSize = 11.sp, color = CosmicSecondary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+
+    // 2-Column Split Waterfall for Monitored Apps
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        apps.chunked(2).forEach { pair ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { app ->
+                    val frac = if (limitMin > 0) (app.usageSeconds.toFloat() / (limitMin * 60f)).coerceIn(0f, 1f) else 0f
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(18.dp),
+                        color = CosmicCard,
+                        border = BorderStroke(1.dp, CosmicCardBorder)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(app.displayName, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CosmicTextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(formatAppDuration(app.usageSeconds), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = CosmicSecondary)
+                            LinearProgressIndicator(
+                                progress = { frac },
+                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                                color = CosmicPrimary,
+                                trackColor = CosmicCardBorder
+                            )
+                        }
+                    }
+                }
+                if (pair.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+
+    // Aurora Action Pills
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = onNavigateToPuzzles,
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = CosmicPrimary)
+        ) {
+            Text("Puzzles +Time", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.onPrimary)
+        }
+        OutlinedButton(
+            onClick = onNavigateToCosmos,
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, CosmicSecondary)
+        ) {
+            Text("Cosmos Archive", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = CosmicSecondary)
+        }
+    }
+    TextButton(onClick = onNavigateToAbout, modifier = Modifier.fillMaxWidth()) {
+        Text("Check Updates & Share APK →", color = CosmicTextMuted, fontSize = 11.sp)
     }
 }

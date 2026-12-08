@@ -97,6 +97,10 @@ class LimitCrossesWidgetProvider : AppWidgetProvider(), KoinComponent {
             AppUiStyle.COCKPIT -> "#FF061022"
             AppUiStyle.SPATIAL -> "#FF181B30"
             AppUiStyle.BENTO -> "#FF0E1320"
+            AppUiStyle.RETRO_PIXEL -> "#FF0F0F1B"
+            AppUiStyle.E_INK_PAPER -> "#FFF4F1EA"
+            AppUiStyle.NEUMORPHIC -> "#FF1C1E2B"
+            AppUiStyle.AURORA_WAVE -> "#FF050D14"
         }
         val accentHex = when (uiStyle) {
             AppUiStyle.NOTHING_OS -> "#FFD71921"
@@ -105,6 +109,10 @@ class LimitCrossesWidgetProvider : AppWidgetProvider(), KoinComponent {
             AppUiStyle.COCKPIT -> "#FF06B6D4"
             AppUiStyle.SPATIAL -> "#FFA855F7"
             AppUiStyle.BENTO -> "#FF6366F1"
+            AppUiStyle.RETRO_PIXEL -> "#FF39FF14"
+            AppUiStyle.E_INK_PAPER -> "#FFB8502B"
+            AppUiStyle.NEUMORPHIC -> "#FF7B93FF"
+            AppUiStyle.AURORA_WAVE -> "#FF00E5B0"
         }
 
         views.setInt(R.id.widget_root, "setBackgroundColor", Color.parseColor(bgHex))

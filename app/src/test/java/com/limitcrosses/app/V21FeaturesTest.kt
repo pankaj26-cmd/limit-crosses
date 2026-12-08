@@ -4,6 +4,7 @@ import com.limitcrosses.app.core.model.FocusPolicyEvaluator
 import com.limitcrosses.app.core.model.FocusScheduleConfig
 import com.limitcrosses.app.core.model.MonitoredAppCatalog
 import com.limitcrosses.app.core.security.QrCodeHelper
+import com.limitcrosses.app.ui.theme.AppUiStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -82,5 +83,16 @@ class V21FeaturesTest {
         assertNotNull(matrix)
         assertEquals(128, matrix!!.width)
         assertEquals(128, matrix.height)
+    }
+
+    @Test
+    fun `all 10 app ui styles resolve round-trip via id`() {
+        assertEquals(10, AppUiStyle.entries.size)
+        AppUiStyle.entries.forEach { style ->
+            assertEquals(style, AppUiStyle.fromId(style.id))
+            assertTrue(style.title.isNotBlank())
+            assertTrue(style.badge.isNotBlank())
+        }
+        assertEquals(AppUiStyle.BENTO, AppUiStyle.fromId("UNKNOWN_STYLE"))
     }
 }

@@ -134,13 +134,17 @@ class AllowanceCalculatorTest {
     }
 
     @Test
-    fun testAllSixUiStyleRoundTripMapping() {
-        assertEquals(6, AppUiStyle.entries.size)
+    fun testAllTenUiStyleRoundTripMapping() {
+        assertEquals(10, AppUiStyle.entries.size)
         AppUiStyle.entries.forEach { style ->
             assertEquals(style, AppUiStyle.fromId(style.id))
             assertEquals(style, AppUiStyle.fromId(style.id.lowercase()))
         }
         assertEquals(AppUiStyle.NOTHING_OS, AppUiStyle.fromId("NOTHING_OS"))
+        assertEquals(AppUiStyle.RETRO_PIXEL, AppUiStyle.fromId("RETRO_PIXEL"))
+        assertEquals(AppUiStyle.E_INK_PAPER, AppUiStyle.fromId("E_INK_PAPER"))
+        assertEquals(AppUiStyle.NEUMORPHIC, AppUiStyle.fromId("NEUMORPHIC"))
+        assertEquals(AppUiStyle.AURORA_WAVE, AppUiStyle.fromId("AURORA_WAVE"))
         assertEquals(AppUiStyle.BENTO, AppUiStyle.fromId("unknown_style"))
     }
 }

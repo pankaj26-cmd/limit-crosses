@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
@@ -89,10 +90,18 @@ fun LaunchAnimationOverlay(
                     AppUiStyle.NOTHING_OS -> "NOTHING (R) • GLYPH SYSTEM"
                     AppUiStyle.SWISS -> "NO.09 // SWISS GRID"
                     AppUiStyle.COCKPIT -> "[ SYSTEM // ARMED ]"
+                    AppUiStyle.RETRO_PIXEL -> "PLAYER 1 // PRESS START"
+                    AppUiStyle.E_INK_PAPER -> "DAILY EDITION • VOL. II"
+                    AppUiStyle.NEUMORPHIC -> "SOFT CLAY STUDIO"
+                    AppUiStyle.AURORA_WAVE -> "BOREAL FLUX // 66°N"
                     else -> uiStyle.title.uppercase()
                 },
                 fontSize = 11.sp,
-                fontFamily = if (uiStyle == AppUiStyle.NOTHING_OS || uiStyle == AppUiStyle.COCKPIT) FontFamily.Monospace else FontFamily.Default,
+                fontFamily = when (uiStyle) {
+                    AppUiStyle.NOTHING_OS, AppUiStyle.COCKPIT, AppUiStyle.RETRO_PIXEL -> FontFamily.Monospace
+                    AppUiStyle.E_INK_PAPER -> FontFamily.Serif
+                    else -> FontFamily.Default
+                },
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp,
                 color = mutedCol.copy(alpha = titleAlpha)
@@ -245,6 +254,96 @@ fun LaunchAnimationOverlay(
                                 center = Offset(cx, cy)
                             )
                         }
+
+                        AppUiStyle.RETRO_PIXEL -> {
+                            // 8-Bit expanding pixel shield & retro blocks
+                            val cell = w * 0.14f
+                            val coords = listOf(
+                                -2 to -1, -1 to -2, 0 to -2, 1 to -1, 2 to -2,
+                                -2 to 0, -1 to 0, 0 to 0, 1 to 0, 2 to 0,
+                                -1 to 1, 0 to 1, 1 to 1,
+                                0 to 2
+                            )
+                            val count = (coords.size * p.coerceIn(0f, 1f)).toInt().coerceAtLeast(1)
+                            for (i in 0 until count) {
+                                val (gx, gy) = coords[i]
+                                drawRect(
+                                    color = if (i % 3 == 0) secondaryCol else primaryCol,
+                                    topLeft = Offset(cx + gx * (cell + 4f) - cell / 2f, cy + gy * (cell + 4f) - cell / 2f),
+                                    size = Size(cell, cell)
+                                )
+                            }
+                        }
+
+                        AppUiStyle.E_INK_PAPER -> {
+                            // Crisp editorial book frame + ink bookmark diagonal wipe
+                            val left = cx - w * 0.34f
+                            val top = cy - h * 0.34f
+                            drawRect(
+                                color = textCol.copy(alpha = 0.85f),
+                                topLeft = Offset(left, top),
+                                size = Size(w * 0.68f, h * 0.68f),
+                                style = Stroke(width = 3f)
+                            )
+                            drawLine(
+                                color = outlineCol,
+                                start = Offset(cx, top),
+                                end = Offset(cx, top + h * 0.68f),
+                                strokeWidth = 2f
+                            )
+                            val ruleCount = (4 * p).toInt().coerceAtLeast(1)
+                            for (line in 0 until ruleCount) {
+                                val ly = top + 28f + line * 22f
+                                drawLine(
+                                    color = if (line == 0) primaryCol else textCol.copy(alpha = 0.55f),
+                                    start = Offset(cx + 14f, ly),
+                                    end = Offset(left + w * 0.68f - 14f, ly),
+                                    strokeWidth = if (line == 0) 4f else 2f
+                                )
+                            }
+                        }
+
+                        AppUiStyle.NEUMORPHIC -> {
+                            // Soft coalescing liquid-clay orbs
+                            val offsetSep = (1f - p) * 44f
+                            drawCircle(
+                                color = primaryCol.copy(alpha = 0.55f),
+                                radius = w * 0.24f,
+                                center = Offset(cx - offsetSep, cy)
+                            )
+                            drawCircle(
+                                color = secondaryCol.copy(alpha = 0.55f),
+                                radius = w * 0.24f,
+                                center = Offset(cx + offsetSep, cy)
+                            )
+                            drawCircle(
+                                color = textCol.copy(alpha = 0.16f),
+                                radius = w * (0.28f + 0.06f * p),
+                                center = Offset(cx, cy),
+                                style = Stroke(width = 6f)
+                            )
+                        }
+
+                        AppUiStyle.AURORA_WAVE -> {
+                            // Dual oscillating northern aurora ribbons
+                            for (band in 0..1) {
+                                val path = Path()
+                                val yBase = cy - 16f + band * 34f
+                                val phase = p * 5f + band * 1.4f
+                                var x = w * 0.08f
+                                path.moveTo(x, yBase)
+                                while (x <= w * 0.92f) {
+                                    val y = yBase + sin(x * 0.05f + phase) * 20f
+                                    path.lineTo(x, y)
+                                    x += 6f
+                                }
+                                drawPath(
+                                    path = path,
+                                    color = if (band == 0) primaryCol else secondaryCol,
+                                    style = Stroke(width = 7f, cap = StrokeCap.Round)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -255,7 +354,11 @@ fun LaunchAnimationOverlay(
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 3.sp,
-                    fontFamily = if (uiStyle == AppUiStyle.NOTHING_OS || uiStyle == AppUiStyle.SWISS || uiStyle == AppUiStyle.COCKPIT) FontFamily.Monospace else FontFamily.Default,
+                    fontFamily = when (uiStyle) {
+                        AppUiStyle.NOTHING_OS, AppUiStyle.SWISS, AppUiStyle.COCKPIT, AppUiStyle.RETRO_PIXEL -> FontFamily.Monospace
+                        AppUiStyle.E_INK_PAPER -> FontFamily.Serif
+                        else -> FontFamily.Default
+                    },
                     color = textCol,
                     modifier = Modifier
                         .scale(titleScale)

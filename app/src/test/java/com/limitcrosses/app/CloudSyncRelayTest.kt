@@ -1,5 +1,6 @@
 package com.limitcrosses.app
 
+import com.limitcrosses.app.core.model.RemoteFreezeState
 import com.limitcrosses.app.core.model.SocialHandles
 import com.limitcrosses.app.core.model.UserAccount
 import com.limitcrosses.app.core.model.UserRole
@@ -153,5 +154,35 @@ class CloudSyncRelayTest {
             assertEquals(300L, foundTel.snapchatSeconds)
             assertEquals(2100L, foundTel.totalUsedSeconds)
         }
+    }
+
+    @Test
+    fun testPublishAndPollRemoteFreezeUpdateWithEmailFallback() = runBlocking {
+        val inviteCode = "LC-FREEZE-TEST-${java.util.UUID.randomUUID().toString().take(8).uppercase()}"
+        val now = System.currentTimeMillis()
+        val freezeState = RemoteFreezeState(
+            userId = "usr-mohit-admin-id",
+            isFrozen = true,
+            reason = "Emergency study freeze",
+            updatedAtEpochMs = now,
+            userEmail = "yadavmohitsm01@gmail.com"
+        )
+
+        val published = CloudSyncRelayHelper.publishFreezeUpdate(inviteCode, freezeState)
+        if (!published) {
+            println("Skipping network assertion: Relay mirrors unreachable in test environment.")
+            return@runBlocking
+        }
+
+        kotlinx.coroutines.delay(500)
+
+        val events = CloudSyncRelayHelper.pollAllEventsForInvite(inviteCode)
+        val polledFreeze = events.freezeUpdates.find {
+            it.userId == "usr-mohit-admin-id" || it.userEmail == "yadavmohitsm01@gmail.com"
+        }
+        assertNotNull("Expected FREEZE_UPDATE event on relay topic", polledFreeze)
+        assertTrue(polledFreeze!!.isFrozen)
+        assertEquals("yadavmohitsm01@gmail.com", polledFreeze.userEmail)
+        assertEquals("Emergency study freeze", polledFreeze.reason)
     }
 }

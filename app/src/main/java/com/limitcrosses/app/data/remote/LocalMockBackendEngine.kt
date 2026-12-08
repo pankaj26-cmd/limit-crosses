@@ -16,6 +16,8 @@ class LocalMockBackendEngine(
     override val isCloudMode: Boolean
         get() = localDataStorage.isCloudSyncEnabled()
 
+    private val lastTelemetrySentCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Long>>()
+
     override suspend fun bootstrapAdmin(
         fullName: String,
         email: String,
@@ -512,16 +514,24 @@ class LocalMockBackendEngine(
             userId = targetUserId,
             isFrozen = freeze,
             reason = if (freeze) reason.trim().ifBlank { "Frozen by Administrator" } else null,
-            updatedAtEpochMs = now
+            updatedAtEpochMs = now,
+            userEmail = targetUser.email
         )
-        localDataStorage.saveUserFreezeState(state)
 
         val inviteCode = targetUser.registeredViaInviteCode
         if (!inviteCode.isNullOrBlank()) {
-            try {
+            val relayed = try {
                 CloudSyncRelayHelper.publishFreezeUpdate(inviteCode, state)
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+                false
+            }
+            if (!relayed) {
+                return@withContext Result.failure(
+                    IllegalStateException("Could not reach Cloud Sync Relay to freeze ${targetUser.fullName}. Check internet connection and try again.")
+                )
+            }
         }
+        localDataStorage.saveUserFreezeState(state)
 
         localDataStorage.appendAuditLog(
             AuditLogEntry(
@@ -838,10 +848,13 @@ class LocalMockBackendEngine(
 
         // 4. Check for Remote Admin Freeze / Unfreeze Override
         for (fz in events.freezeUpdates) {
-            if (fz.userId == userId || fz.userId == user.email) {
+            val matchesUser = fz.userId == userId ||
+                fz.userId.equals(user.email, ignoreCase = true) ||
+                (!fz.userEmail.isNullOrBlank() && fz.userEmail.equals(user.email, ignoreCase = true))
+            if (matchesUser) {
                 val cur = localDataStorage.getUserFreezeState(userId)
                 if (cur == null || fz.updatedAtEpochMs > cur.updatedAtEpochMs) {
-                    localDataStorage.saveUserFreezeState(fz.copy(userId = userId))
+                    localDataStorage.saveUserFreezeState(fz.copy(userId = userId, userEmail = user.email))
                     updatesCount++
                     if (!fz.isFrozen) {
                         try {
@@ -882,6 +895,12 @@ class LocalMockBackendEngine(
         val totalSec = monitored.sumOf { it.usageSeconds }
         val now = System.currentTimeMillis()
 
+        // Skip redundant relay POSTs when usage hasn't moved significantly inside 3 minutes
+        val prev = lastTelemetrySentCache[userId]
+        if (prev != null && kotlin.math.abs(totalSec - prev.first) < 30L && (now - prev.second) < 180_000L) {
+            return@withContext Result.success(true)
+        }
+
         val telemetry = RemoteUsageTelemetry(
             userId = userId,
             userEmail = user.email,
@@ -895,6 +914,9 @@ class LocalMockBackendEngine(
 
         localDataStorage.saveUserUsageTelemetry(telemetry, inviteCode, user.email)
         val published = CloudSyncRelayHelper.publishUsageTelemetry(inviteCode, telemetry)
+        if (published) {
+            lastTelemetrySentCache[userId] = totalSec to now
+        }
         Result.success(published)
     }
 

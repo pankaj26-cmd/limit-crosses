@@ -61,15 +61,25 @@ fun DashboardScreen(
     var showRestrictedSettingsGuide by remember { mutableStateOf(false) }
     val currentUiStyle = LocalUiStyle.current
 
-    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                dashboardViewModel.manualRefresh()
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    dashboardViewModel.setDashboardVisible(true)
+                    dashboardViewModel.manualRefresh()
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> {
+                    dashboardViewModel.setDashboardVisible(false)
+                }
+                else -> {}
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            dashboardViewModel.setDashboardVisible(false)
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
 
     // Trigger LimitReachedScreen if limit is exhausted

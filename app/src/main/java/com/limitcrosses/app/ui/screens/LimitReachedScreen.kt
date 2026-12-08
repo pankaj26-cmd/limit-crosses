@@ -58,6 +58,8 @@ fun LimitReachedScreen(
     val totalUsedMin = (totalUsedSeconds / 60L).toInt()
     val remainingSeconds = usageReport?.remainingSeconds ?: 0L
     val remainingMin = if (remainingSeconds > 0L) ((remainingSeconds + 59L) / 60L).toInt() else 0
+    val isFrozenByAdmin = usageReport?.isFrozenByAdmin == true
+    val isFocusScheduleActive = usageReport?.isFocusScheduleActive == true
     val isLimitCurrentlyReached = usageReport?.isLimitReached ?: true
     val isExhausted = isLimitCurrentlyReached || remainingSeconds <= 0L
     // Only show "Extended" if the user exhausted their base limit and is genuinely in the admin-granted bonus window
@@ -105,6 +107,8 @@ fun LimitReachedScreen(
                 title = {
                     Text(
                         text = when {
+                            isFrozenByAdmin -> "Apps Paused by Admin"
+                            isFocusScheduleActive -> "Focus Schedule Active"
                             hasActiveAdminExtension -> "Time Extended"
                             isWithinRegularAllowance -> "Screen Time Active"
                             else -> "Limit Enforced"
@@ -190,6 +194,8 @@ fun LimitReachedScreen(
 
             Text(
                 text = when {
+                    isFrozenByAdmin -> "Apps Paused by Admin"
+                    isFocusScheduleActive -> "Focus Schedule Active"
                     hasActiveAdminExtension -> "Daily Limit Extended!"
                     isWithinRegularAllowance -> "Daily Allowance Active"
                     else -> stringResource(R.string.limit_reached_title)
@@ -202,7 +208,12 @@ fun LimitReachedScreen(
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = if (!isExhausted) "Remaining Time: $remainingMin Minutes" else stringResource(R.string.limit_reached_remaining_zero),
+                text = when {
+                    isFrozenByAdmin -> "Your social media apps are paused ($remainingMin min left today)"
+                    isFocusScheduleActive -> "Quiet hours active (${usageReport?.blockReason ?: "Scheduled Lock"})"
+                    !isExhausted -> "Remaining Time: $remainingMin Minutes"
+                    else -> stringResource(R.string.limit_reached_remaining_zero)
+                },
                 style = MaterialTheme.typography.titleMedium,
                 color = when {
                     hasActiveAdminExtension -> CosmicSuccess

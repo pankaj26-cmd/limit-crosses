@@ -1,8 +1,8 @@
 {
-  "versionName": "2.2.0",
-  "versionCode": 14,
-  "apkUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.2.0/LimitCrosses-release.apk",
-  "releaseNotes": "Release v2.2.0:\n• Expanded from 6 to 10 Full UI Architectures + Paired 2.5s Launch Animations & Widgets: Added Arcade 8-Bit Quest, E-Ink Kindle Journal, Liquid Pastel Clay, and Boreal Aurora Wave alongside Nothing OS Glyph, Bento, Spatial, Zen, Cockpit HUD, and Swiss Matrix.\n• Fixed In-App Updater HTTP 404 with multi-asset fallback.\n• Real 7-Day Usage History, Discipline Streaks, Bedtime/Focus Blackout, Admin Freeze Now, Opt-In Extra Apps, Live Countdown & QR Scanner.",
-  "releaseUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/tag/v2.2.0",
-  "apkSizeBytes": 18025739
+  "versionName": "2.2.1",
+  "versionCode": 15,
+  "apkUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.2.1/LimitCrosses-release.apk",
+  "releaseNotes": "Release v2.2.1:\n• Fixed cross-device Admin Freeze synchronization using redundant Cloud Sync mirrors (ntfy.envs.net + ntfy.sh), userEmail matching, and 5-second active enforcement.\n• Major Battery Saver overhaul: paused background monitoring when screen is off, incremental UsageEvents caching, change-only snapshot/widget updates, and UI-visibility-aware polling.\n• Friendlier lock screen & overlay messages when paused by Admin or Focus Schedule.\n• Includes all 10 switchable UI themes & v2.1 features.",
+  "releaseUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/tag/v2.2.1",
+  "apkSizeBytes": 18042123
 }

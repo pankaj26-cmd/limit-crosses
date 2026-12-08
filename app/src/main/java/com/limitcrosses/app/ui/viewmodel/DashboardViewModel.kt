@@ -11,6 +11,7 @@ import com.limitcrosses.app.domain.repository.UsageRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -35,6 +36,12 @@ class DashboardViewModel(
     private val _pendingRequestMinutes = MutableStateFlow<Int?>(null)
     val pendingRequestMinutes = _pendingRequestMinutes.asStateFlow()
 
+    private val isDashboardVisible = MutableStateFlow(true)
+
+    fun setDashboardVisible(visible: Boolean) {
+        isDashboardVisible.value = visible
+    }
+
     init {
         viewModelScope.launch {
             usageRepository.getCombinedUsageFlow().collect { report ->
@@ -57,13 +64,16 @@ class DashboardViewModel(
             syncRemoteUpdates(forceTelemetry = true)
         }
 
-        // Periodic polling loop (adaptive: 2s when pending/active, 5s normal) for seamless screen refreshes
+        // Periodic polling loop ONLY runs while Dashboard UI is visible (sleeps cleanly in background)
         viewModelScope.launch {
             while (isActive) {
+                if (!isDashboardVisible.value) {
+                    isDashboardVisible.first { it }
+                }
                 syncRemoteUpdates()
                 usageRepository.refreshUsage()
                 checkExtensions()
-                val interval = if (_pendingRequestMinutes.value != null || _activeBonusMinutes.value > 0) 2_000L else 5_000L
+                val interval = if (_pendingRequestMinutes.value != null || _activeBonusMinutes.value > 0) 4_000L else 8_000L
                 delay(interval)
             }
         }
@@ -86,9 +96,9 @@ class DashboardViewModel(
                     backendClient?.syncUserUpdates(currentUserId)
                 } catch (_: Exception) {}
 
-                // 2. Publish device screen time telemetry to Admin
+                // 2. Publish device screen time telemetry to Admin (throttled to 60s to protect relay quota)
                 val now = System.currentTimeMillis()
-                if (forceTelemetry || (now - lastTelemetryPublishMs >= 10_000L)) {
+                if (forceTelemetry || (now - lastTelemetryPublishMs >= 60_000L)) {
                     lastTelemetryPublishMs = now
                     try {
                         backendClient?.publishUsageTelemetry(currentUserId)

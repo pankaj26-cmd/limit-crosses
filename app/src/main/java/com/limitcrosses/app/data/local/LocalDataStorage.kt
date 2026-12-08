@@ -721,6 +721,9 @@ class LocalDataStorage(context: Context) {
         val all = getAllDailyUsageSnapshots().toMutableMap()
         val prev = all[dateKey]
         val finalUsed = if (prev != null) maxOf(prev.first, usedMinutes) else usedMinutes
+        if (prev != null && finalUsed == prev.first && limitMinutes == prev.second) {
+            return
+        }
         all[dateKey] = finalUsed to limitMinutes
         val root = JSONObject()
         // Retain up to 30 most recent days

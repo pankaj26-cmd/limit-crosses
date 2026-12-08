@@ -5,6 +5,7 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import com.limitcrosses.app.core.model.AppUsageInfo
@@ -24,6 +25,17 @@ class UsageStatsHelper(private val context: Context) {
 
     private val usageStatsManager =
         context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+    private val powerManager =
+        context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+
+    @Volatile
+    private var lastForegroundQueryEpochMs: Long = 0L
+
+    @Volatile
+    private var lastCachedForegroundPkg: String? = null
+
+    @Volatile
+    private var lastCachedInteractive: Boolean = true
 
     fun hasUsagePermission(): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
@@ -55,20 +67,32 @@ class UsageStatsHelper(private val context: Context) {
     }
 
     /**
-     * Determines which package is currently in the foreground by examining the latest
-     * lifecycle state transitions over the recent window (looking back to today's midnight or up to 2 hours).
+     * Determines which package is currently in the foreground by incrementally scanning
+     * UsageEvents (short delta window when warm, 15-min lookback on cold start) and returning
+     * immediately without querying when the screen is non-interactive.
      */
     fun getForegroundPackage(): String? {
+        if (powerManager != null && !powerManager.isInteractive) {
+            lastCachedForegroundPkg = null
+            lastCachedInteractive = false
+            return null
+        }
         if (!hasUsagePermission() || usageStatsManager == null) return null
         val endTime = System.currentTimeMillis()
         val midnight = getTodayMidnightEpochMs()
-        val startTime = (endTime - (2 * 60 * 60 * 1000L)).coerceAtLeast(midnight)
+        val isWarmCache = lastForegroundQueryEpochMs > midnight &&
+            (endTime - lastForegroundQueryEpochMs) in 1L..60_000L
+        val startTime = if (isWarmCache) {
+            (lastForegroundQueryEpochMs - 3_000L).coerceAtLeast(midnight)
+        } else {
+            (endTime - (15 * 60 * 1000L)).coerceAtLeast(midnight)
+        }
 
         try {
             val events = usageStatsManager.queryEvents(startTime, endTime) ?: return null
             val event = UsageEvents.Event()
-            var topPackage: String? = null
-            var isInteractive = true
+            var topPackage: String? = if (isWarmCache) lastCachedForegroundPkg else null
+            var isInteractive = if (isWarmCache) lastCachedInteractive else true
 
             while (events.hasNextEvent()) {
                 events.getNextEvent(event)
@@ -98,6 +122,9 @@ class UsageStatsHelper(private val context: Context) {
                     }
                 }
             }
+            lastForegroundQueryEpochMs = endTime
+            lastCachedForegroundPkg = topPackage
+            lastCachedInteractive = isInteractive
             return if (isInteractive) topPackage else null
         } catch (_: Exception) {
             return null

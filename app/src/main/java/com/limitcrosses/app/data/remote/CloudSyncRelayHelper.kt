@@ -72,7 +72,10 @@ data class RemoteDeletionDecision(
 )
 
 object CloudSyncRelayHelper {
-    private const val RELAY_BASE = "https://ntfy.sh"
+    private val RELAY_MIRRORS = listOf(
+        "https://ntfy.envs.net",
+        "https://ntfy.sh"
+    )
     private const val TOPIC_SALT = "LIMIT_CROSSES_SALT_V1_"
 
     /**
@@ -89,9 +92,9 @@ object CloudSyncRelayHelper {
         return "lc_inv_" + hash.take(20)
     }
 
-    private fun postEvent(topic: String, payloadJson: String): Boolean {
+    private fun postEventToEndpoint(baseUrl: String, topic: String, payloadJson: String): Boolean {
         return try {
-            val url = URL("$RELAY_BASE/$topic")
+            val url = URL("$baseUrl/$topic")
             val conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
             conn.doOutput = true
@@ -110,14 +113,30 @@ object CloudSyncRelayHelper {
         }
     }
 
-    private fun pollEvents(topic: String): List<JSONObject> {
+    /**
+     * Publishes an event cleanly across redundant relay mirrors so rate limits (e.g. HTTP 429)
+     * on one public host never silently drop critical Admin/User commands.
+     * When [broadcastAll] is true, attempts every mirror and succeeds if at least one accepts.
+     */
+    private fun postEvent(topic: String, payloadJson: String, broadcastAll: Boolean = true): Boolean {
+        var anySuccess = false
+        for (mirror in RELAY_MIRRORS) {
+            if (postEventToEndpoint(mirror, topic, payloadJson)) {
+                anySuccess = true
+                if (!broadcastAll) break
+            }
+        }
+        return anySuccess
+    }
+
+    private fun pollEventsFromEndpoint(baseUrl: String, topic: String): List<JSONObject> {
         val results = mutableListOf<JSONObject>()
         try {
-            val url = URL("$RELAY_BASE/$topic/json?poll=1")
+            val url = URL("$baseUrl/$topic/json?poll=1&since=all")
             val conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = "GET"
-            conn.connectTimeout = 4000
-            conn.readTimeout = 4000
+            conn.connectTimeout = 4500
+            conn.readTimeout = 4500
             if (conn.responseCode == 200) {
                 val text = conn.inputStream.bufferedReader().use { it.readText() }
                 conn.disconnect()
@@ -132,9 +151,25 @@ object CloudSyncRelayHelper {
                         }
                     } catch (_: Exception) {}
                 }
+            } else {
+                conn.disconnect()
             }
         } catch (_: Exception) {}
         return results
+    }
+
+    private fun pollEvents(topic: String): List<JSONObject> {
+        val combined = mutableListOf<JSONObject>()
+        val seenRaw = hashSetOf<String>()
+        for (mirror in RELAY_MIRRORS) {
+            for (obj in pollEventsFromEndpoint(mirror, topic)) {
+                val key = obj.toString()
+                if (seenRaw.add(key)) {
+                    combined.add(obj)
+                }
+            }
+        }
+        return combined
     }
 
     // ==========================================
@@ -287,11 +322,12 @@ object CloudSyncRelayHelper {
         val payload = JSONObject().apply {
             put("type", "FREEZE_UPDATE")
             put("userId", freezeState.userId)
+            freezeState.userEmail?.takeIf { it.isNotBlank() }?.let { put("userEmail", it) }
             put("isFrozen", freezeState.isFrozen)
             put("reason", freezeState.reason ?: "")
             put("updatedAtEpochMs", freezeState.updatedAtEpochMs)
         }
-        postEvent(topic, payload.toString())
+        postEvent(topic, payload.toString(), broadcastAll = true)
     }
 
     suspend fun publishLimitUpdate(
@@ -427,7 +463,7 @@ object CloudSyncRelayHelper {
             put("totalSec", telemetry.totalUsedSeconds)
             put("timestampEpochMs", telemetry.timestampEpochMs)
         }
-        postEvent(topic, payload.toString())
+        postEvent(topic, payload.toString(), broadcastAll = false)
     }
 
     suspend fun pollAllEventsForInvite(inviteCode: String): InviteTopicEvents = withContext(Dispatchers.IO) {
@@ -552,15 +588,18 @@ object CloudSyncRelayHelper {
                 "FREEZE_UPDATE" -> {
                     try {
                         val uid = msg.getString("userId")
+                        val uEmail = msg.optString("userEmail").takeIf { it.isNotEmpty() }
                         val fz = RemoteFreezeState(
                             userId = uid,
                             isFrozen = msg.optBoolean("isFrozen", false),
                             reason = msg.optString("reason").takeIf { it.isNotEmpty() },
-                            updatedAtEpochMs = msg.optLong("updatedAtEpochMs", System.currentTimeMillis())
+                            updatedAtEpochMs = msg.optLong("updatedAtEpochMs", System.currentTimeMillis()),
+                            userEmail = uEmail
                         )
-                        val existing = freezeUpdates[uid]
+                        val key = uEmail?.lowercase() ?: uid
+                        val existing = freezeUpdates[key]
                         if (existing == null || fz.updatedAtEpochMs >= existing.updatedAtEpochMs) {
-                            freezeUpdates[uid] = fz
+                            freezeUpdates[key] = fz
                         }
                     } catch (_: Exception) {}
                 }

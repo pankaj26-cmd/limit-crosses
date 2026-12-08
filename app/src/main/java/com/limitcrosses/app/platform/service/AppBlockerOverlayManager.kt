@@ -139,10 +139,22 @@ object AppBlockerOverlayManager {
         card.addView(icon)
 
         val isLoggedOut = com.limitcrosses.app.data.local.LocalDataStorage(context).getCurrentUserId() == null
+        val isFrozen = blockReason?.contains("frozen", ignoreCase = true) == true
+        val isFocusLock = !isFrozen && (
+            blockReason?.contains("bedtime", ignoreCase = true) == true ||
+                blockReason?.contains("focus", ignoreCase = true) == true ||
+                blockReason?.contains("study", ignoreCase = true) == true ||
+                blockReason?.contains("detox", ignoreCase = true) == true
+            )
 
         // Title
         val title = TextView(context).apply {
-            text = if (isLoggedOut) "TIME EXCEEDED" else "DAILY LIMIT REACHED"
+            text = when {
+                isLoggedOut -> "TIME EXCEEDED"
+                isFrozen -> "PAUSED BY ADMIN"
+                isFocusLock -> "FOCUS SCHEDULE ACTIVE"
+                else -> "DAILY LIMIT REACHED"
+            }
             textSize = 20f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#FFF0F4FC"))
@@ -150,9 +162,14 @@ object AppBlockerOverlayManager {
         }
         card.addView(title)
 
-        // Subtitle (Requirement 4)
+        // Subtitle
         val subtitle = TextView(context).apply {
-            text = if (isLoggedOut) "Focus on yourself now" else "Time is up for $appName today"
+            text = when {
+                isLoggedOut -> "Focus on yourself now"
+                isFrozen -> "$appName is paused for now"
+                isFocusLock -> "$appName paused during quiet hours"
+                else -> "Time is up for $appName today"
+            }
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor(if (isLoggedOut) "#FF00E5FF" else "#FFFF5252"))
@@ -171,7 +188,8 @@ object AppBlockerOverlayManager {
         val desc = TextView(context).apply {
             text = when {
                 isLoggedOut -> "You are signed out of Limit Crosses. Social apps remain locked. Step away from distractions and focus on yourself now."
-                !blockReason.isNullOrBlank() -> "Blocked: $blockReason. Reset / unlock updates automatically."
+                isFrozen -> "Your Admin paused social media access for now. It will reopen automatically as soon as your Admin unfreezes your account."
+                isFocusLock -> "Your scheduled quiet hours are active ($blockReason). Social apps will reopen automatically when your focus window ends."
                 else -> "Your combined daily allowance has hit 0 minutes. Reset occurs at midnight (12:00 AM)."
             }
             textSize = 13f

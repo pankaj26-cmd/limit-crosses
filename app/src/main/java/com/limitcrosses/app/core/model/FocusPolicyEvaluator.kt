@@ -13,7 +13,8 @@ data class RemoteFreezeState(
     val userId: String,
     val isFrozen: Boolean,
     val reason: String? = null,
-    val updatedAtEpochMs: Long = 0L
+    val updatedAtEpochMs: Long = 0L,
+    val userEmail: String? = null
 )
 
 object FocusPolicyEvaluator {

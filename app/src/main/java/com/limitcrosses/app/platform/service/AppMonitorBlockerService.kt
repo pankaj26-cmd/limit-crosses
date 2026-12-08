@@ -6,11 +6,14 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.app.admin.DevicePolicyManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.limitcrosses.app.MainActivity
 import com.limitcrosses.app.core.model.MonitoredAppCatalog
@@ -21,12 +24,14 @@ import com.limitcrosses.app.domain.repository.UsageRepository
 import com.limitcrosses.app.platform.receiver.LimitCrossesDeviceAdminReceiver
 import com.limitcrosses.app.platform.usage.UsageStatsHelper
 import com.limitcrosses.app.platform.widget.LimitCrossesWidgetProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.android.ext.android.inject
 
 /**
@@ -75,14 +80,45 @@ class AppMonitorBlockerService : Service() {
     private val serviceScope = CoroutineScope(Dispatchers.Default)
     private var monitorJob: Job? = null
     private var lastInterceptionEpochMs = 0L
+    private var lastSyncPollEpochMs = 0L
+    private var lastFullUsageRefreshMs = 0L
     private var lastBackgroundTelemetryPushEpochMs = 0L
     private var lastNotificationRefreshMs = 0L
+    private var lastWidgetRefreshMs = 0L
+    private var lastNotificationText: String = ""
+    private var lastWidgetSignature: String = ""
+    private var wasRestrictedApp = false
     private var lastDayOfYear = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
     private val warnedThresholdsToday = mutableSetOf<Int>()
+
+    @Volatile
+    private var screenWakeSignal: CompletableDeferred<Unit>? = null
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    screenWakeSignal?.complete(Unit)
+                }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannels()
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(screenReceiver, filter)
+            }
+        } catch (_: Exception) {}
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -102,12 +138,27 @@ class AppMonitorBlockerService : Service() {
     private fun startMonitoringLoop() {
         monitorJob?.cancel()
         monitorJob = serviceScope.launch {
+            val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
             while (isActive) {
+                var nextDelayMs = 3_500L
                 try {
+                    val isScreenInteractive = powerManager?.isInteractive ?: true
+                    if (!isScreenInteractive) {
+                        // Device screen is OFF: zero UsageStatsManager, notification, widget, or network wakeups
+                        wasRestrictedApp = false
+                        val signal = CompletableDeferred<Unit>()
+                        screenWakeSignal = signal
+                        withTimeoutOrNull(30_000L) { signal.await() }
+                        screenWakeSignal = null
+                        continue
+                    }
+
+                    val now = System.currentTimeMillis()
                     val currentDay = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
                     if (currentDay != lastDayOfYear) {
                         lastDayOfYear = currentDay
                         warnedThresholdsToday.clear()
+                        lastFullUsageRefreshMs = 0L
                         try {
                             AppBlockerOverlayManager.hideOverlay()
                             usageRepository.refreshUsage()
@@ -127,9 +178,40 @@ class AppMonitorBlockerService : Service() {
                     )
                     val foregroundPkg = usageStatsHelper.getForegroundPackage()
                     val isRestrictedApp = foregroundPkg != null && activePackages.containsKey(foregroundPkg)
-                    val report = usageRepository.refreshUsage()
 
-                    if (isRestrictedApp) {
+                    // Sync Admin Freeze / Extensions FIRST (5s inside monitored apps, 60s when idle)
+                    val syncInterval = if (isRestrictedApp) 5_000L else 60_000L
+                    var syncedUpdates = 0
+                    if (now - lastSyncPollEpochMs >= syncInterval) {
+                        lastSyncPollEpochMs = now
+                        val currentUid = localDataStorage.getCurrentUserId()
+                        if (currentUid != null) {
+                            val user = localDataStorage.getUserById(currentUid)
+                            if (user != null && user.role != UserRole.ADMIN && !user.registeredViaInviteCode.isNullOrBlank()) {
+                                try {
+                                    syncedUpdates = backendClient.syncUserUpdates(currentUid).getOrDefault(0)
+                                } catch (_: Exception) {}
+                            }
+                        }
+                    }
+
+                    // Only scan full 24h UsageStatsManager when active, transitioning out, synced updates, or every 30s idle
+                    val shouldRefreshReport = isRestrictedApp ||
+                        wasRestrictedApp ||
+                        syncedUpdates > 0 ||
+                        lastFullUsageRefreshMs == 0L ||
+                        (now - lastFullUsageRefreshMs >= 30_000L)
+
+                    val report = if (shouldRefreshReport) {
+                        lastFullUsageRefreshMs = now
+                        usageRepository.refreshUsage()
+                    } else {
+                        null
+                    }
+
+                    wasRestrictedApp = isRestrictedApp
+
+                    if (isRestrictedApp && report != null) {
                         val appMeta = activePackages[foregroundPkg]
                         val appName = appMeta?.first ?: foregroundPkg!!
 
@@ -145,35 +227,45 @@ class AppMonitorBlockerService : Service() {
 
                         // 2. Hard interception if limit exhausted, frozen by Admin, or Focus/Bedtime Lock active
                         if (report.isLimitReached) {
-                            val now = System.currentTimeMillis()
-                            if (now - lastInterceptionEpochMs > 3000L) {
-                                lastInterceptionEpochMs = now
+                            val blockNow = System.currentTimeMillis()
+                            if (blockNow - lastInterceptionEpochMs > 2500L) {
+                                lastInterceptionEpochMs = blockNow
                                 interceptSocialApp(foregroundPkg!!, appName, report.blockReason)
                             }
                         }
                     }
 
-                    val now = System.currentTimeMillis()
-
-                    // Update live countdown in foreground notification + widget every ~5 seconds
-                    if (now - lastNotificationRefreshMs >= 5_000L) {
+                    // Update foreground notification ONLY when visible text changes (avoid redundant binder IPC)
+                    val notifInterval = if (isRestrictedApp) 5_000L else 30_000L
+                    if (report != null && (now - lastNotificationRefreshMs >= notifInterval)) {
                         lastNotificationRefreshMs = now
+                        val remMinRounded = ((report.remainingSeconds + 59L) / 60L).toInt()
                         val statusText = when {
                             report.isFrozenByAdmin -> "FROZEN by Administrator • Monitored apps locked"
                             report.isFocusScheduleActive -> "FOCUS LOCK active • Scheduled quiet hours"
                             report.isLimitReached -> "0m left today • Resets at 12:00 AM"
-                            else -> {
+                            isRestrictedApp -> {
                                 val m = report.remainingSeconds / 60L
                                 val s = report.remainingSeconds % 60L
                                 "${m}m ${s}s remaining • ${activePackages.size} apps guarded • ${report.streakDays}d streak"
                             }
+                            else -> "${remMinRounded}m remaining today • ${activePackages.size} apps guarded • ${report.streakDays}d streak"
                         }
-                        updateForegroundNotification(statusText)
-                        LimitCrossesWidgetProvider.requestWidgetUpdate(applicationContext)
+                        if (statusText != lastNotificationText) {
+                            lastNotificationText = statusText
+                            updateForegroundNotification(statusText)
+                        }
+
+                        val widgetSig = "${report.isFrozenByAdmin}:${report.isFocusScheduleActive}:$remMinRounded:${report.dailyLimitMinutes}:${report.streakDays}"
+                        if (widgetSig != lastWidgetSignature || (now - lastWidgetRefreshMs >= 60_000L)) {
+                            lastWidgetSignature = widgetSig
+                            lastWidgetRefreshMs = now
+                            LimitCrossesWidgetProvider.requestWidgetUpdate(applicationContext)
+                        }
                     }
 
-                    // Sync & Telemetry Heartbeat (15s when inside monitored app, 35s normal)
-                    val pushInterval = if (isRestrictedApp) 15_000L else 35_000L
+                    // Throttled Telemetry Heartbeat (60s when in social app, 180s normal) to save battery & relay quota
+                    val pushInterval = if (isRestrictedApp) 60_000L else 180_000L
                     if (now - lastBackgroundTelemetryPushEpochMs >= pushInterval) {
                         lastBackgroundTelemetryPushEpochMs = now
                         val currentUid = localDataStorage.getCurrentUserId()
@@ -181,15 +273,16 @@ class AppMonitorBlockerService : Service() {
                             val user = localDataStorage.getUserById(currentUid)
                             if (user != null && user.role != UserRole.ADMIN && !user.registeredViaInviteCode.isNullOrBlank()) {
                                 try {
-                                    backendClient.syncUserUpdates(currentUid)
                                     backendClient.publishUsageTelemetry(currentUid)
                                 } catch (_: Exception) {}
                             }
                         }
                     }
+
+                    nextDelayMs = if (isRestrictedApp) 2_000L else 3_500L
                 } catch (_: Exception) {}
 
-                delay(1500L)
+                delay(nextDelayMs)
             }
         }
     }
@@ -325,7 +418,10 @@ class AppMonitorBlockerService : Service() {
     }
 
     override fun onDestroy() {
-        super.onDestroy()
         monitorJob?.cancel()
+        try {
+            unregisterReceiver(screenReceiver)
+        } catch (_: Exception) {}
+        super.onDestroy()
     }
 }

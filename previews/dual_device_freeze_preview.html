@@ -321,7 +321,7 @@
         </div>
 
         <div class="row" style="border-top:1px solid var(--border);padding-top:8px;font-size:11px;">
-          <div><div style="color:var(--muted);">Daily Limit</div><strong>45m</strong></div>
+          <div><div style="color:var(--muted);">Daily Limit</div><strong id="adminBaseLimitText">45m</strong></div>
           <div><div style="color:var(--secondary);">Bonus Given</div><strong id="adminBonusText" style="color:var(--secondary);">+0m</strong></div>
           <div><div style="color:var(--text);">Total Today</div><strong id="adminCapText" style="color:var(--success);">45m</strong></div>
         </div>
@@ -336,8 +336,25 @@
         <div id="adminSummaryText" style="font-size:10.5px;color:var(--muted);">0m used out of 45m total (45m remaining)</div>
 
         <div style="display:grid;grid-template-columns:1fr 1.25fr;gap:8px;">
-          <button class="btn btn-cap">Change Limit</button>
+          <button class="btn btn-cap" onclick="toggleChangeLimitPanel()">Change Limit</button>
           <button class="btn btn-extend" onclick="adminExtend60()">+ Give 1 Hour</button>
+        </div>
+
+        <div id="changeLimitPanel" style="display:none;background:var(--surface);border:1px solid var(--secondary);border-radius:12px;padding:10px;flex-direction:column;gap:8px;">
+          <div class="row" style="font-size:11px;">
+            <strong style="color:var(--secondary);">Set Base Daily Limit (0–45m)</strong>
+            <span id="sliderLimitVal" style="font-weight:800;color:var(--text);">45m</span>
+          </div>
+          <input id="baseLimitSlider" type="range" min="0" max="45" value="45" oninput="previewLimitSlider(this.value)" style="width:100%;accent-color:var(--secondary);" />
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+            <button class="pill-btn" style="padding:5px;font-size:11px;" onclick="setLimitPreset(15)">15m</button>
+            <button class="pill-btn" style="padding:5px;font-size:11px;" onclick="setLimitPreset(30)">30m</button>
+            <button class="pill-btn" style="padding:5px;font-size:11px;" onclick="setLimitPreset(45)">45m</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <button class="btn btn-primary" style="padding:7px;" onclick="applyNewBaseLimit()">Apply Limit</button>
+            <button class="btn" style="padding:7px;background:transparent;border:1px solid var(--border);color:var(--muted);" onclick="toggleChangeLimitPanel(false)">Cancel</button>
+          </div>
         </div>
 
         <button id="adminFreezeBtn" class="btn btn-freeze" onclick="toggleFreezeFromAdmin()">
@@ -488,6 +505,7 @@
     const pct = Math.min(100, Math.round((usedSec / totalCapSec) * 100));
     const igLabel = usedSec > 0 && usedSec < 60 ? '<1m' : `${usedMin}m`;
 
+    document.getElementById('adminBaseLimitText').textContent = `${baseCapMin}m`;
     document.getElementById('adminBonusText').textContent = `+${bonusMin}m`;
     document.getElementById('adminCapText').textContent = `${totalCapMin}m`;
     document.getElementById('adminIgText').textContent = igLabel;
@@ -585,6 +603,35 @@
     render();
   }
 
+  function toggleChangeLimitPanel(forceOpen) {
+    const panel = document.getElementById('changeLimitPanel');
+    const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : (panel.style.display === 'none' || panel.style.display === '');
+    if (shouldOpen) {
+      document.getElementById('baseLimitSlider').value = baseCapMin;
+      document.getElementById('sliderLimitVal').textContent = `${baseCapMin}m`;
+      panel.style.display = 'flex';
+    } else {
+      panel.style.display = 'none';
+    }
+  }
+
+  function previewLimitSlider(val) {
+    document.getElementById('sliderLimitVal').textContent = `${val}m`;
+  }
+
+  function setLimitPreset(val) {
+    document.getElementById('baseLimitSlider').value = val;
+    document.getElementById('sliderLimitVal').textContent = `${val}m`;
+  }
+
+  function applyNewBaseLimit() {
+    const chosen = parseInt(document.getElementById('baseLimitSlider').value, 10);
+    baseCapMin = isNaN(chosen) ? 30 : Math.max(0, Math.min(45, chosen));
+    toggleChangeLimitPanel(false);
+    addFeed(`<strong>Admin updated daily base limit to ${baseCapMin}m</strong> — synced to Mohit's phone.`);
+    render();
+  }
+
   function simulateUsingInstagram() {
     if (isFrozen) {
       addFeed(`Mohit tried opening Instagram while paused — blocked right away.`);
@@ -603,7 +650,9 @@
     isFrozen = false;
     unfreezeRequested = false;
     usedSec = 42;
+    baseCapMin = 45;
     bonusMin = 0;
+    toggleChangeLimitPanel(false);
     document.getElementById('userRequestNote').value = '';
     document.getElementById('activityFeed').innerHTML = '';
     addFeed('Demo reset: Mohit opened Instagram for his first minute today (44m left). Tap "Freeze Now" on Phone 1.');

@@ -156,4 +156,53 @@ class AppUpdateParserTest {
         assertEquals("2 KB", UpdateVersionParser.formatBytes(2048L))
         assertEquals("22.9 MB", UpdateVersionParser.formatBytes(24052736L))
     }
+
+    @Test
+    fun testBuildCandidateDownloadUrlsAndVariantSelection() {
+        val multiAssetJson = """
+            {
+              "tag_name": "v2.1.1",
+              "draft": false,
+              "assets": [
+                {
+                  "name": "LimitCrosses-debug.apk",
+                  "size": 24744258,
+                  "browser_download_url": "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.1.1/LimitCrosses-debug.apk"
+                },
+                {
+                  "name": "LimitCrosses-release.apk",
+                  "size": 17992975,
+                  "browser_download_url": "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.1.1/LimitCrosses-release.apk"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val releasePref = UpdateVersionParser.parseGitHubReleaseJson(multiAssetJson, preferDebugApk = false)!!
+        assertEquals(
+            "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.1.1/LimitCrosses-release.apk",
+            releasePref.apkDownloadUrl
+        )
+        assertEquals(1, releasePref.alternateApkUrls.size)
+
+        val debugPref = UpdateVersionParser.parseGitHubReleaseJson(multiAssetJson, preferDebugApk = true)!!
+        assertEquals(
+            "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.1.1/LimitCrosses-debug.apk",
+            debugPref.apkDownloadUrl
+        )
+
+        val brokenManifest = AppReleaseInfo(
+            versionName = "2.1.1",
+            versionCode = 13,
+            apkDownloadUrl = "https://github.com/pankaj26-cmd/limit-crosses/releases/latest/download/LimitCrosses-release.apk"
+        )
+        val candidates = UpdateVersionParser.buildCandidateDownloadUrls(
+            release = brokenManifest,
+            tagRelease = releasePref,
+            latestRelease = debugPref
+        )
+        assertTrue(candidates.contains("https://github.com/pankaj26-cmd/limit-crosses/releases/latest/download/LimitCrosses-debug.apk"))
+        assertTrue(candidates.contains("https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.1.1/LimitCrosses-release.apk"))
+        assertTrue(candidates.contains("https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.1.1/LimitCrosses-debug.apk"))
+    }
 }

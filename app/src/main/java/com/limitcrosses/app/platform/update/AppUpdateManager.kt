@@ -107,7 +107,9 @@ class AppUpdateManager(private val context: Context) {
                 acceptHeader = "application/json"
             )
 
-            val ghRelease = ghResult?.let { UpdateVersionParser.parseGitHubReleaseJson(it) }
+            val ghRelease = ghResult?.let {
+                UpdateVersionParser.parseGitHubReleaseJson(it, preferDebugApk = BuildConfig.DEBUG)
+            }
             val manifestRelease = manifestResult?.let { UpdateVersionParser.parseUpdateManifestJson(it) }
 
             if (ghResult == null && manifestResult == null) {
@@ -118,7 +120,48 @@ class AppUpdateManager(private val context: Context) {
                 return@withContext err
             }
 
-            val bestRelease = UpdateVersionParser.selectBestCandidate(ghRelease, manifestRelease)
+            // If manifest advertises a tag not yet reflected in /releases/latest, fetch its tag assets too
+            val manifestTagRelease = manifestRelease
+                ?.takeIf { it.versionName != ghRelease?.versionName }
+                ?.let { rel ->
+                    fetchStringUrl(
+                        urlStr = UpdateVersionParser.githubReleaseByTagApi(rel.versionName),
+                        acceptHeader = "application/vnd.github+json"
+                    )?.let { UpdateVersionParser.parseGitHubReleaseJson(it, preferDebugApk = BuildConfig.DEBUG) }
+                }
+
+            var bestRelease = UpdateVersionParser.selectBestCandidate(ghRelease, manifestTagRelease, manifestRelease)
+            if (bestRelease != null) {
+                val candidates = UpdateVersionParser.buildCandidateDownloadUrls(
+                    release = bestRelease,
+                    tagRelease = manifestTagRelease,
+                    latestRelease = ghRelease
+                )
+                val reachable = resolveFirstReachableUrl(candidates)
+                if (reachable != null) {
+                    bestRelease = bestRelease.copy(
+                        apkDownloadUrl = reachable,
+                        alternateApkUrls = candidates.filter { it != reachable }
+                    )
+                } else if (ghRelease != null &&
+                    ghRelease.apkDownloadUrl.isNotBlank() &&
+                    UpdateVersionParser.isUpdateNewer(
+                        currentVersionName = getCurrentVersionName(),
+                        currentVersionCode = getCurrentVersionCode(),
+                        candidateVersionName = ghRelease.versionName,
+                        candidateVersionCode = ghRelease.versionCode
+                    ) &&
+                    isUrlReachable(ghRelease.apkDownloadUrl)
+                ) {
+                    // Manifest tag is ahead of published GitHub Release assets; fall back to latest live release
+                    bestRelease = ghRelease
+                } else {
+                    bestRelease = bestRelease.copy(
+                        apkDownloadUrl = "",
+                        alternateApkUrls = candidates
+                    )
+                }
+            }
             val currentVer = getCurrentVersionName()
             val currentCode = getCurrentVersionCode()
 
@@ -179,12 +222,49 @@ class AppUpdateManager(private val context: Context) {
                 totalBytes = release.apkSizeBytes
             )
 
-            conn = openFollowingRedirects(release.apkDownloadUrl)
-            val status = conn.responseCode
-            if (status !in 200..299) {
-                throw IllegalStateException("Download failed with HTTP $status")
+            // Refresh GitHub release metadata in case assets finished publishing or filename differs
+            val tagRel = fetchStringUrl(
+                urlStr = UpdateVersionParser.githubReleaseByTagApi(release.versionName),
+                acceptHeader = "application/vnd.github+json"
+            )?.let { UpdateVersionParser.parseGitHubReleaseJson(it, preferDebugApk = BuildConfig.DEBUG) }
+
+            val latestRel = fetchStringUrl(
+                urlStr = UpdateVersionParser.GITHUB_RELEASES_API,
+                acceptHeader = "application/vnd.github+json"
+            )?.let { UpdateVersionParser.parseGitHubReleaseJson(it, preferDebugApk = BuildConfig.DEBUG) }
+
+            val candidateUrls = UpdateVersionParser.buildCandidateDownloadUrls(
+                release = release,
+                tagRelease = tagRel,
+                latestRelease = latestRel
+            )
+            if (candidateUrls.isEmpty()) {
+                throw IllegalStateException("No valid download URL found for v${release.versionName}")
             }
 
+            var activeConn: HttpURLConnection? = null
+            var lastStatus = 404
+            for (urlCandidate in candidateUrls) {
+                val attempt = try {
+                    openFollowingRedirects(urlCandidate)
+                } catch (_: Exception) {
+                    null
+                } ?: continue
+
+                val attemptStatus = attempt.responseCode
+                if (attemptStatus in 200..299) {
+                    activeConn = attempt
+                    break
+                } else {
+                    lastStatus = attemptStatus
+                    try { attempt.disconnect() } catch (_: Exception) {}
+                    if (attemptStatus != 404 && attemptStatus != 410) {
+                        throw IllegalStateException("Download failed with HTTP $attemptStatus")
+                    }
+                }
+            }
+
+            conn = activeConn ?: throw IllegalStateException("Download failed with HTTP $lastStatus")
             val contentLength = conn.contentLengthLong.takeIf { it > 0L } ?: release.apkSizeBytes
             var downloaded = 0L
             var lastEmitMs = 0L
@@ -418,17 +498,54 @@ class AppUpdateManager(private val context: Context) {
         }
     }
 
-    private fun openFollowingRedirects(startUrl: String, maxRedirects: Int = 6): HttpURLConnection {
+    private fun resolveFirstReachableUrl(urls: List<String>): String? {
+        for (url in urls) {
+            if (isUrlReachable(url)) return url
+        }
+        return null
+    }
+
+    private fun isUrlReachable(urlStr: String): Boolean {
+        if (urlStr.isBlank()) return false
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = openFollowingRedirects(urlStr, method = "HEAD")
+            val code = conn.responseCode
+            if (code in 200..299) {
+                true
+            } else if (code == 405 || code == 403) {
+                try { conn.disconnect() } catch (_: Exception) {}
+                conn = openFollowingRedirects(urlStr, method = "GET", rangeHeader = "bytes=0-0")
+                conn.responseCode in 200..299 || conn.responseCode == 206
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
+        } finally {
+            try { conn?.disconnect() } catch (_: Exception) {}
+        }
+    }
+
+    private fun openFollowingRedirects(
+        startUrl: String,
+        maxRedirects: Int = 6,
+        method: String = "GET",
+        rangeHeader: String? = null
+    ): HttpURLConnection {
         var currentUrl = startUrl
         var redirects = 0
         while (redirects <= maxRedirects) {
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
+                requestMethod = method
                 instanceFollowRedirects = false
                 connectTimeout = 15000
                 readTimeout = 30000
                 useCaches = false
                 setRequestProperty("User-Agent", "LimitCrosses-Android/${getCurrentVersionName()}")
+                if (rangeHeader != null) {
+                    setRequestProperty("Range", rangeHeader)
+                }
             }
             val code = conn.responseCode
             if (code == HttpURLConnection.HTTP_MOVED_PERM ||

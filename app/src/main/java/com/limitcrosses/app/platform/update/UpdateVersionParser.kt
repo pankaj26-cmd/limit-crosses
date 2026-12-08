@@ -10,7 +10,8 @@ data class AppReleaseInfo(
     val releaseNotes: String = "",
     val releasePageUrl: String = "",
     val apkSizeBytes: Long = 0L,
-    val publishedAt: String? = null
+    val publishedAt: String? = null,
+    val alternateApkUrls: List<String> = emptyList()
 )
 
 object UpdateVersionParser {
@@ -20,6 +21,47 @@ object UpdateVersionParser {
     const val GITHUB_REPO_URL = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO"
     const val GITHUB_RELEASES_API = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
     const val RAW_UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/$GITHUB_OWNER/$GITHUB_REPO/main/app-update.json"
+
+    fun githubReleaseByTagApi(tag: String): String {
+        val normalized = if (tag.startsWith("v", ignoreCase = true)) tag else "v$tag"
+        return "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/tags/$normalized"
+    }
+
+    /**
+     * Builds fallback APK download URLs when a manifest or primary asset URL fails (e.g. HTTP 404
+     * due to mismatched debug/release filename or unpublished tag).
+     */
+    fun buildCandidateDownloadUrls(
+        release: AppReleaseInfo,
+        tagRelease: AppReleaseInfo? = null,
+        latestRelease: AppReleaseInfo? = null
+    ): List<String> {
+        val candidates = linkedSetOf<String>()
+
+        fun addWithVariantSibling(url: String) {
+            val clean = url.trim()
+            if (clean.isBlank()) return
+            candidates += clean
+            if (clean.endsWith("/LimitCrosses-release.apk", ignoreCase = true)) {
+                candidates += clean.dropLast("LimitCrosses-release.apk".length) + "LimitCrosses-debug.apk"
+            } else if (clean.endsWith("/LimitCrosses-debug.apk", ignoreCase = true)) {
+                candidates += clean.dropLast("LimitCrosses-debug.apk".length) + "LimitCrosses-release.apk"
+            }
+        }
+
+        // Prefer matching tag's real GitHub asset URLs first if primary fails or matches same version
+        addWithVariantSibling(release.apkDownloadUrl)
+        release.alternateApkUrls.forEach(::addWithVariantSibling)
+        tagRelease?.let {
+            addWithVariantSibling(it.apkDownloadUrl)
+            it.alternateApkUrls.forEach(::addWithVariantSibling)
+        }
+        latestRelease?.let {
+            addWithVariantSibling(it.apkDownloadUrl)
+            it.alternateApkUrls.forEach(::addWithVariantSibling)
+        }
+        return candidates.toList()
+    }
 
     /**
      * Strips leading 'v'/'V' and pre-release/build suffixes, returning numeric segments.
@@ -72,7 +114,7 @@ object UpdateVersionParser {
     /**
      * Parses a GitHub Releases API JSON response (GET /repos/{owner}/{repo}/releases/latest).
      */
-    fun parseGitHubReleaseJson(jsonString: String): AppReleaseInfo? {
+    fun parseGitHubReleaseJson(jsonString: String, preferDebugApk: Boolean = false): AppReleaseInfo? {
         return try {
             val obj = JSONObject(jsonString)
             if (obj.optBoolean("draft", false)) return null
@@ -84,20 +126,31 @@ object UpdateVersionParser {
             val htmlUrl = obj.optString("html_url", "$GITHUB_REPO_URL/releases")
             val publishedAt = obj.optString("published_at", "").takeIf { it.isNotBlank() }
 
-            var apkUrl = ""
-            var apkSize = 0L
+            data class ApkAsset(val name: String, val url: String, val size: Long)
+            val apkAssets = mutableListOf<ApkAsset>()
             val assets = obj.optJSONArray("assets")
             if (assets != null) {
                 for (i in 0 until assets.length()) {
                     val asset = assets.optJSONObject(i) ?: continue
                     val assetName = asset.optString("name", "")
-                    if (assetName.endsWith(".apk", ignoreCase = true)) {
-                        apkUrl = asset.optString("browser_download_url", "")
-                        apkSize = asset.optLong("size", 0L)
-                        break
+                    val downloadUrl = asset.optString("browser_download_url", "").trim()
+                    if (assetName.endsWith(".apk", ignoreCase = true) && downloadUrl.isNotBlank()) {
+                        apkAssets += ApkAsset(assetName, downloadUrl, asset.optLong("size", 0L))
                     }
                 }
             }
+
+            val chosen = if (preferDebugApk) {
+                apkAssets.firstOrNull { it.name.contains("debug", ignoreCase = true) } ?: apkAssets.firstOrNull()
+            } else {
+                apkAssets.firstOrNull { it.name.contains("release", ignoreCase = true) }
+                    ?: apkAssets.firstOrNull { !it.name.contains("debug", ignoreCase = true) }
+                    ?: apkAssets.firstOrNull()
+            }
+
+            val apkUrl = chosen?.url.orEmpty()
+            val apkSize = chosen?.size ?: 0L
+            val alternates = apkAssets.map { it.url }.filter { it != apkUrl }
 
             // Optional versionCode extraction from release notes (e.g., "versionCode: 11" or "(Build 11)")
             val codeMatch = Regex("""(?:versionCode|build)\s*[:#]?\s*(\d+)""", RegexOption.IGNORE_CASE)
@@ -111,7 +164,8 @@ object UpdateVersionParser {
                 releaseNotes = body.ifBlank { obj.optString("name", "New enhancement release") },
                 releasePageUrl = htmlUrl,
                 apkSizeBytes = apkSize,
-                publishedAt = publishedAt
+                publishedAt = publishedAt,
+                alternateApkUrls = alternates
             )
         } catch (_: Exception) {
             null
@@ -158,10 +212,22 @@ object UpdateVersionParser {
             when {
                 cmp > 0 -> next
                 cmp < 0 -> best
-                next.versionCode > best.versionCode -> next
-                next.versionCode < best.versionCode -> best
+                next.versionCode > best.versionCode -> next.copy(
+                    alternateApkUrls = (next.alternateApkUrls + listOfNotNull(best.apkDownloadUrl.takeIf { it.isNotBlank() }) + best.alternateApkUrls)
+                        .distinct()
+                        .filter { it != next.apkDownloadUrl }
+                )
+                next.versionCode < best.versionCode -> best.copy(
+                    alternateApkUrls = (best.alternateApkUrls + listOfNotNull(next.apkDownloadUrl.takeIf { it.isNotBlank() }) + next.alternateApkUrls)
+                        .distinct()
+                        .filter { it != best.apkDownloadUrl }
+                )
                 next.apkDownloadUrl.isNotBlank() && best.apkDownloadUrl.isBlank() -> next
-                else -> best
+                else -> best.copy(
+                    alternateApkUrls = (best.alternateApkUrls + listOfNotNull(next.apkDownloadUrl.takeIf { it.isNotBlank() }) + next.alternateApkUrls)
+                        .distinct()
+                        .filter { it != best.apkDownloadUrl }
+                )
             }
         }
     }

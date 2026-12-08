@@ -128,21 +128,15 @@ class DashboardViewModel(
 
         val report = _usageState.value
         val totalUsedSeconds = report?.totalUsedSeconds ?: 0L
-        var remainingBonusSec = 0L
+        val baseLimitMinutes = localDataStorage.getLimitConfig(currentUserId)?.dailyLimitMinutes ?: 30
+        val eval = com.limitcrosses.app.core.model.AllowanceCalculator.evaluateDailyAllowance(
+            baseLimitMinutes = baseLimitMinutes,
+            totalUsedSeconds = totalUsedSeconds,
+            activeExtensions = activeApproved
+        )
 
-        activeApproved.forEach { ext ->
-            val grantedSeconds = ext.grantedMinutes * 60L
-            val baseline = if (ext.baselineUsageSecondsAtApproval > 0L) ext.baselineUsageSecondsAtApproval else 0L
-            val usedSinceGrant = (totalUsedSeconds - baseline).coerceAtLeast(0L)
-            val remSec = (grantedSeconds - usedSinceGrant).coerceAtLeast(0L)
-            if (remSec > 0L) {
-                remainingBonusSec += remSec
-            }
-        }
-
-        val remainingBonusMin = ((remainingBonusSec + 59L) / 60L).toInt()
-        _activeBonusMinutes.value = if (activeApproved.isNotEmpty() && remainingBonusMin > 0) {
-            remainingBonusMin
+        _activeBonusMinutes.value = if (activeApproved.isNotEmpty() && eval.remainingBonusMinutes > 0) {
+            eval.remainingBonusMinutes
         } else {
             0
         }

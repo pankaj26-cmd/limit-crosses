@@ -20,6 +20,7 @@ sealed class Screen(val route: String) {
     object LearnCosmos : Screen("learn_cosmos")
     object Settings : Screen("settings")
     object About : Screen("about")
+    object WhatsNewDemo : Screen("whats_new_demo")
     object Privacy : Screen("privacy")
 }
 

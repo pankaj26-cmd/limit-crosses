@@ -1,0 +1,299 @@
+package com.limitcrosses.app.ui.components
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.limitcrosses.app.BuildConfig
+import com.limitcrosses.app.ui.theme.AppUiStyle
+import kotlinx.coroutines.delay
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Stylish 2.4-second opening animation choreographed specifically
+ * for the user's last selected AppUiStyle.
+ */
+@Composable
+fun LaunchAnimationOverlay(
+    uiStyle: AppUiStyle,
+    onAnimationFinished: () -> Unit
+) {
+    val progress = remember { Animatable(0f) }
+    val exitAlpha = remember { Animatable(1f) }
+
+    LaunchedEffect(uiStyle) {
+        progress.snapTo(0f)
+        exitAlpha.snapTo(1f)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 2150, easing = FastOutSlowInEasing)
+        )
+        delay(200L)
+        exitAlpha.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(durationMillis = 280)
+        )
+        onAnimationFinished()
+    }
+
+    val p = progress.value
+    val primaryCol = MaterialTheme.colorScheme.primary
+    val secondaryCol = MaterialTheme.colorScheme.secondary
+    val bgCol = MaterialTheme.colorScheme.background
+    val textCol = MaterialTheme.colorScheme.onBackground
+    val mutedCol = MaterialTheme.colorScheme.onSurfaceVariant
+    val outlineCol = MaterialTheme.colorScheme.outline
+
+    val titleScale = 0.88f + (0.12f * p.coerceIn(0f, 1f))
+    val titleAlpha = ((p - 0.15f) / 0.45f).coerceIn(0f, 1f)
+    val subAlpha = ((p - 0.45f) / 0.40f).coerceIn(0f, 1f)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .alpha(exitAlpha.value)
+            .background(bgCol)
+            .padding(28.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Top active UI badge
+            Text(
+                text = when (uiStyle) {
+                    AppUiStyle.NOTHING_OS -> "NOTHING (R) • GLYPH SYSTEM"
+                    AppUiStyle.SWISS -> "NO.09 // SWISS GRID"
+                    AppUiStyle.COCKPIT -> "[ SYSTEM // ARMED ]"
+                    else -> uiStyle.title.uppercase()
+                },
+                fontSize = 11.sp,
+                fontFamily = if (uiStyle == AppUiStyle.NOTHING_OS || uiStyle == AppUiStyle.COCKPIT) FontFamily.Monospace else FontFamily.Default,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+                color = mutedCol.copy(alpha = titleAlpha)
+            )
+
+            // Centerpiece Style-Specific 2.5s Canvas Choreography
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Canvas(modifier = Modifier.size(168.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val cx = w / 2f
+                    val cy = h / 2f
+
+                    when (uiStyle) {
+                        AppUiStyle.BENTO -> {
+                            // 4 Bento tiles snapping cleanly into a 2x2 grid
+                            val gap = 14f
+                            val tileSize = (w * 0.68f - gap) / 2f
+                            val startX = cx - tileSize - gap / 2f
+                            val startY = cy - tileSize - gap / 2f
+                            val tileColors = listOf(primaryCol, secondaryCol, outlineCol, primaryCol.copy(alpha = 0.7f))
+                            val targets = listOf(
+                                Offset(startX, startY),
+                                Offset(startX + tileSize + gap, startY),
+                                Offset(startX, startY + tileSize + gap),
+                                Offset(startX + tileSize + gap, startY + tileSize + gap)
+                            )
+                            targets.forEachIndexed { idx, target ->
+                                val t = ((p - idx * 0.12f) / 0.45f).coerceIn(0f, 1f)
+                                val scale = 0.3f + 0.7f * t
+                                val curSize = tileSize * scale
+                                val offsetShift = (tileSize - curSize) / 2f
+                                drawRoundRect(
+                                    color = tileColors[idx].copy(alpha = t),
+                                    topLeft = Offset(target.x + offsetShift, target.y + offsetShift),
+                                    size = Size(curSize, curSize),
+                                    cornerRadius = CornerRadius(24f, 24f)
+                                )
+                            }
+                        }
+
+                        AppUiStyle.SPATIAL -> {
+                            // Concentric spatial depth layers zooming forward
+                            for (layer in 0..2) {
+                                val t = ((p - layer * 0.14f) / 0.6f).coerceIn(0f, 1f)
+                                val radius = (w * 0.44f) * (1.25f - 0.25f * t) - (layer * 22f)
+                                drawCircle(
+                                    brush = Brush.linearGradient(listOf(primaryCol, secondaryCol)),
+                                    radius = radius.coerceAtLeast(12f),
+                                    center = Offset(cx, cy),
+                                    alpha = t * (0.35f + layer * 0.25f),
+                                    style = Stroke(width = 6f)
+                                )
+                            }
+                            drawCircle(
+                                brush = Brush.radialGradient(listOf(secondaryCol, primaryCol)),
+                                radius = w * 0.15f * p,
+                                center = Offset(cx, cy)
+                            )
+                        }
+
+                        AppUiStyle.ZEN -> {
+                            // Calm expanding breathing mandala petals
+                            val rings = 3
+                            for (i in 0 until rings) {
+                                val r = w * (0.20f + i * 0.12f) * (0.5f + 0.5f * p)
+                                drawCircle(
+                                    color = primaryCol.copy(alpha = (0.45f - i * 0.12f) * p),
+                                    radius = r,
+                                    center = Offset(cx, cy)
+                                )
+                            }
+                            drawCircle(
+                                color = secondaryCol.copy(alpha = p),
+                                radius = w * 0.11f,
+                                center = Offset(cx, cy),
+                                style = Stroke(width = 5f)
+                            )
+                        }
+
+                        AppUiStyle.COCKPIT -> {
+                            // Radar sweep + charging tank arc
+                            drawCircle(
+                                color = outlineCol,
+                                radius = w * 0.42f,
+                                center = Offset(cx, cy),
+                                style = Stroke(width = 3f)
+                            )
+                            val sweepAngle = p * 720f
+                            val rad = Math.toRadians(sweepAngle.toDouble())
+                            val ex = cx + (w * 0.40f) * cos(rad).toFloat()
+                            val ey = cy + (w * 0.40f) * sin(rad).toFloat()
+                            drawLine(primaryCol, Offset(cx, cy), Offset(ex, ey), strokeWidth = 5f, cap = StrokeCap.Round)
+                            drawArc(
+                                color = secondaryCol,
+                                startAngle = -90f,
+                                sweepAngle = p * 360f,
+                                useCenter = false,
+                                topLeft = Offset(cx - w * 0.30f, cy - w * 0.30f),
+                                size = Size(w * 0.60f, w * 0.60f),
+                                style = Stroke(width = 10f, cap = StrokeCap.Butt)
+                            )
+                        }
+
+                        AppUiStyle.SWISS -> {
+                            // 5x3 Dot-Matrix grid illuminating wave-style
+                            val cols = 5
+                            val rows = 3
+                            val gapX = (w * 0.7f) / (cols - 1)
+                            val gapY = (h * 0.45f) / (rows - 1)
+                            val sx = cx - (w * 0.35f)
+                            val sy = cy - (h * 0.225f)
+                            var idx = 0
+                            for (r in 0 until rows) {
+                                for (c in 0 until cols) {
+                                    val lit = p >= (idx / 15f)
+                                    drawCircle(
+                                        color = if (lit) primaryCol else outlineCol,
+                                        radius = if (lit) 10f else 6f,
+                                        center = Offset(sx + c * gapX, sy + r * gapY)
+                                    )
+                                    idx++
+                                }
+                            }
+                        }
+
+                        AppUiStyle.NOTHING_OS -> {
+                            // Iconic Nothing OS Glyph LED segments + pulsing Red Dot
+                            val rOuter = w * 0.42f
+                            val segments = 12
+                            for (i in 0 until segments) {
+                                val segLit = p >= (i.toFloat() / segments.toFloat())
+                                val startDeg = -90f + (i * (360f / segments)) + 4f
+                                val sweepDeg = (360f / segments) - 8f
+                                drawArc(
+                                    color = if (segLit) secondaryCol else outlineCol.copy(alpha = 0.35f),
+                                    startAngle = startDeg,
+                                    sweepAngle = sweepDeg,
+                                    useCenter = false,
+                                    topLeft = Offset(cx - rOuter, cy - rOuter),
+                                    size = Size(rOuter * 2f, rOuter * 2f),
+                                    style = Stroke(width = 10f, cap = StrokeCap.Round)
+                                )
+                            }
+                            // Pulsing Nothing Red Dot inside Glyph ring
+                            val dotRadius = 16f + 6f * sin(p * Math.PI).toFloat()
+                            drawCircle(
+                                color = primaryCol,
+                                radius = dotRadius,
+                                center = Offset(cx, cy)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                Text(
+                    text = "LIMIT CROSSES",
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 3.sp,
+                    fontFamily = if (uiStyle == AppUiStyle.NOTHING_OS || uiStyle == AppUiStyle.SWISS || uiStyle == AppUiStyle.COCKPIT) FontFamily.Monospace else FontFamily.Default,
+                    color = textCol,
+                    modifier = Modifier
+                        .scale(titleScale)
+                        .alpha(titleAlpha)
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "v${BuildConfig.VERSION_NAME} • Mindful Boundaries",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = primaryCol,
+                    modifier = Modifier.alpha(subAlpha)
+                )
+            }
+
+            // Bottom progress & attribution
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                LinearProgressIndicator(
+                    progress = { p },
+                    modifier = Modifier
+                        .width(160.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp)),
+                    color = primaryCol,
+                    trackColor = outlineCol.copy(alpha = 0.4f)
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "Crafted with mindful focus by Pankaj Yadav",
+                    fontSize = 11.sp,
+                    color = mutedCol.copy(alpha = subAlpha)
+                )
+            }
+        }
+    }
+}

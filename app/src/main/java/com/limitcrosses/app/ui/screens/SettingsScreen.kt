@@ -249,6 +249,81 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            // App UI Architecture Switcher (All 6 UIs + Nothing OS Style)
+            Text(
+                text = "App UI Layout & Style (6 Designs)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = CosmicTextPrimary
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = "Switch between all 6 unique UI designs anytime. Also controls the 2.5s opening animation on next launch.",
+                style = MaterialTheme.typography.bodySmall,
+                color = CosmicTextSecondary
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            val activeUiStyle = AppUiStyle.fromId(uiState.currentUiStyle)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppUiStyle.entries.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { styleOption ->
+                            com.limitcrosses.app.ui.components.UiStylePreviewCard(
+                                style = styleOption,
+                                isSelected = styleOption == activeUiStyle,
+                                modifier = Modifier.weight(1f),
+                                onClick = { settingsViewModel.setUiStyle(styleOption.id) }
+                            )
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = CosmicCard,
+                border = BorderStroke(1.dp, CosmicCardBorder)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Choose UI on every app open",
+                            fontWeight = FontWeight.SemiBold,
+                            color = CosmicTextPrimary,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            text = "Show the UI picker screen right after the launch animation.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CosmicTextMuted
+                        )
+                    }
+                    Switch(
+                        checked = uiState.showUiPickerOnLaunch,
+                        onCheckedChange = { settingsViewModel.setShowUiPickerOnLaunch(it) }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
             // Backend Connectivity (Demo/Local Mode vs Cloud Mode)
             Text(
                 text = stringResource(R.string.settings_section_backend),

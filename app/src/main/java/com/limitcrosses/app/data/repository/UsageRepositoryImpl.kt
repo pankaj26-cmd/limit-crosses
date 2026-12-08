@@ -66,53 +66,18 @@ class UsageRepositoryImpl(
             ((it.respondedAtEpochMs ?: 0L) >= todayMidnight || it.requestedAtEpochMs >= todayMidnight)
         }
 
-        var totalBonusGrantedMinutes = 0
-        var totalExtensionRemainingSeconds = 0L
+        val evaluation = com.limitcrosses.app.core.model.AllowanceCalculator.evaluateDailyAllowance(
+            baseLimitMinutes = limitMinutes,
+            totalUsedSeconds = totalUsedSeconds,
+            activeExtensions = activeExtensions
+        )
 
-        activeExtensions.forEach { ext ->
-            val grantedSeconds = ext.grantedMinutes * 60L
-            // Baseline is anchored to usage at approval/request time, or current usage when activated,
-            // so prior usage never eats away newly granted screen time
-            val baseline = when {
-                ext.baselineUsageSecondsAtApproval > 0L -> ext.baselineUsageSecondsAtApproval
-                ext.usageSecondsAtRequest > 0L -> ext.usageSecondsAtRequest
-                totalUsedSeconds > (limitMinutes * 60L) -> totalUsedSeconds
-                else -> (limitMinutes * 60L)
-            }
-
-            // Persist baseline so future checks anchor to this exact moment
-            if (ext.baselineUsageSecondsAtApproval <= 0L && baseline > 0L) {
-                try {
-                    localDataStorage.saveExtensionRequest(
-                        ext.copy(baselineUsageSecondsAtApproval = baseline)
-                    )
-                } catch (_: Exception) {}
-            }
-
-            val usedSinceApproval = (totalUsedSeconds - baseline).coerceAtLeast(0L)
-            val remainingFromThisGrant = (grantedSeconds - usedSinceApproval).coerceAtLeast(0L)
-
-            if (remainingFromThisGrant > 0L) {
-                totalBonusGrantedMinutes += ext.grantedMinutes
-                totalExtensionRemainingSeconds += remainingFromThisGrant
-            }
-        }
-
-        val baseLimitSeconds = limitMinutes * 60L
-        val baseRemainingSeconds = (baseLimitSeconds - totalUsedSeconds).coerceAtLeast(0L)
-
-        // Real remaining time includes base allowance plus any active approved extension seconds
-        val realRemainingSeconds = if (totalUsedSeconds < baseLimitSeconds) {
-            baseRemainingSeconds + (totalBonusGrantedMinutes * 60L)
-        } else {
-            totalExtensionRemainingSeconds
-        }
-
+        val realRemainingSeconds = evaluation.remainingSeconds
         val effectiveRemainingSeconds = if (isLoggedOut || simulatedLimitReached) 0L else realRemainingSeconds
         val effectiveUsedSeconds = if (isLoggedOut || simulatedLimitReached) (limitMinutes * 60L) else totalUsedSeconds
         val isLimitReached = isLoggedOut || simulatedLimitReached || (effectiveRemainingSeconds <= 0L)
 
-        val effectiveLimitMinutes = limitMinutes + totalBonusGrantedMinutes
+        val effectiveLimitMinutes = evaluation.effectiveLimitMinutes
 
         val resetTimeEpochMs = usageStatsHelper.getNextMidnightEpochMs()
         val hasPermission = usageStatsHelper.hasUsagePermission()

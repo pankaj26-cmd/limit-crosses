@@ -47,7 +47,7 @@ class ExtensionViewModel(
             return
         }
 
-        val clamped = minutes.coerceIn(1, 20)
+        val clamped = minutes.coerceIn(1, com.limitcrosses.app.core.model.AllowanceCalculator.MAX_ADMIN_EXTENSION_MINUTES)
         _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
 
         viewModelScope.launch {

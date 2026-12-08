@@ -162,7 +162,7 @@ fun ExtensionRequestsScreen(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = "You are eligible to request extra screen time (up to 20 minutes) from your Administrator.",
+                            text = "You are eligible to request extra screen time (up to 120 minutes / 2 hours) from your Administrator.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = CosmicTextSecondary
                         )
@@ -170,7 +170,7 @@ fun ExtensionRequestsScreen(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         Text(
-                            text = "Select Requested Minutes (1–20 min):",
+                            text = "Select Requested Minutes (1–120 min):",
                             style = MaterialTheme.typography.labelSmall,
                             color = CosmicTextMuted,
                             fontWeight = FontWeight.SemiBold
@@ -178,12 +178,12 @@ fun ExtensionRequestsScreen(
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        // Quick selection chips
+                        // Quick selection chips (up to 2 hours = 120 min)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            listOf("5", "10", "15", "20").forEach { preset ->
+                            listOf("15", "30", "60", "120").forEach { preset ->
                                 val isSelected = minutesStr == preset
                                 OutlinedButton(
                                     onClick = { minutesStr = preset },
@@ -211,10 +211,10 @@ fun ExtensionRequestsScreen(
                                 if (num == null) {
                                     minutesStr = filtered
                                 } else {
-                                    minutesStr = num.coerceIn(1, 20).toString()
+                                    minutesStr = num.coerceIn(1, 120).toString()
                                 }
                             },
-                            label = { Text("Requested Minutes (Max 20)") },
+                            label = { Text("Requested Minutes (Max 120 / 2 hrs)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),

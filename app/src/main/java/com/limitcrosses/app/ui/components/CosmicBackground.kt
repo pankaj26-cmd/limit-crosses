@@ -17,9 +17,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.drawscope.Stroke
 import com.limitcrosses.app.R
 import com.limitcrosses.app.ui.theme.AppThemeMode
+import com.limitcrosses.app.ui.theme.AppUiStyle
+import com.limitcrosses.app.ui.theme.LocalIsDarkTheme
 import com.limitcrosses.app.ui.theme.LocalThemeMode
+import com.limitcrosses.app.ui.theme.LocalUiStyle
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
@@ -94,18 +99,17 @@ fun CosmicBackgroundContainer(
     content: @Composable BoxScope.() -> Unit
 ) {
     val themeMode = LocalThemeMode.current
-    val systemInDark = isSystemInDarkTheme()
-    val isDark = when (themeMode) {
-        AppThemeMode.DARK -> true
-        AppThemeMode.LIGHT -> false
-        AppThemeMode.SYSTEM -> systemInDark
-    }
+    val uiStyle = LocalUiStyle.current
+    val isDark = LocalIsDarkTheme.current
+    val bgBase = MaterialTheme.colorScheme.background
+    val primaryCol = MaterialTheme.colorScheme.primary
+    val secondaryCol = MaterialTheme.colorScheme.secondary
+    val outlineCol = MaterialTheme.colorScheme.outline
 
     var darkSceneIndex by remember { mutableStateOf(CosmicAtmosphereManager.getCurrentDarkSceneIndex()) }
 
-    // Auto-refresh dark scene every 10 minutes
-    LaunchedEffect(isDark) {
-        if (isDark) {
+    LaunchedEffect(isDark, uiStyle) {
+        if (isDark && uiStyle == AppUiStyle.SPATIAL) {
             while (true) {
                 delay(15_000L)
                 val updated = CosmicAtmosphereManager.getCurrentDarkSceneIndex()
@@ -122,7 +126,6 @@ fun CosmicBackgroundContainer(
         CosmicAtmosphereManager.lightScene
     }
 
-    // Twinkle animation for stars
     val infiniteTransition = rememberInfiniteTransition(label = "cosmicEffects")
     val twinkleFactor by infiniteTransition.animateFloat(
         initialValue = 0.35f,
@@ -134,7 +137,6 @@ fun CosmicBackgroundContainer(
         label = "twinkle"
     )
 
-    // Animated shooting star (meteor) across the cosmos
     val shootingStarProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -145,7 +147,6 @@ fun CosmicBackgroundContainer(
         label = "shootingStar"
     )
 
-    // Precompute ambient stardust
     val stars = remember(activeScene.seed) {
         val rand = Random(activeScene.seed)
         List(45) {
@@ -159,114 +160,179 @@ fun CosmicBackgroundContainer(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        // 1. High-Resolution Wallpaper Layer with smooth crossfade on 10-minute switch
-        Crossfade(
-            targetState = activeScene.drawableRes,
-            animationSpec = tween(1200),
-            label = "cosmosWallpaperCrossfade"
-        ) { resId ->
-            Image(
-                painter = painterResource(id = resId),
-                contentDescription = activeScene.name,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
-        }
-
-        // 2. Atmospheric Contrast Scrim / Tint Layer
-        if (isDark) {
-            // Dark Mode: Deep space gradient scrim ensuring crystal-clear text contrast while preserving celestial bodies
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0x99040711), // Top: 60% deep cosmos void (protects top headers & icons over moon)
-                                Color(0xB8070B1A), // Mid-top: 72% deep space navy (eliminates lunar washout)
-                                Color(0xD00A1024), // Mid-bottom: 82% deep space navy (high-contrast body)
-                                Color(0xEE04060E)  // Bottom: 93% deep void (rock-solid footer contrast)
-                            )
-                        )
-                    )
-            )
-        } else {
-            // Light Mode: Ethereal Solar Dawn veil ensuring clear contrast for dark text
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xB0FFFFFF), // Top: 69% clean white veil
-                                Color(0xC4FFFFFF), // Mid-top: 77% clean white veil
-                                Color(0xD8FFFFFF), // Mid-bottom: 85% clean white veil
-                                Color(0xF0FFFFFF)  // Bottom: 94% clean white veil
-                            )
-                        )
-                    )
-            )
-        }
-
-        // 3. Dynamic Animated Cosmic Effects Canvas (Twinkling Stars & Shooting Star)
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val width = size.width
-            val height = size.height
-
-            // Render twinkling stars
-            stars.forEach { star ->
-                val dynamicAlpha = (star.alpha * twinkleFactor * star.twinkleSpeed).coerceIn(0.15f, 1f)
-                val starColor = if (isDark) Color.White.copy(alpha = dynamicAlpha) else activeScene.starlightAccent.copy(alpha = dynamicAlpha * 0.8f)
-
-                drawCircle(
-                    color = starColor,
-                    radius = star.radius,
-                    center = Offset(star.normX * width, star.normY * height)
-                )
-
-                // Accent halo on diamond stars
-                if (star.radius > 2.2f && isDark) {
-                    drawCircle(
-                        color = activeScene.starlightAccent.copy(alpha = dynamicAlpha * 0.45f),
-                        radius = star.radius * 2.5f,
-                        center = Offset(star.normX * width, star.normY * height)
+    Box(modifier = modifier.fillMaxSize().background(bgBase)) {
+        when (uiStyle) {
+            AppUiStyle.SPATIAL -> {
+                Crossfade(
+                    targetState = activeScene.drawableRes,
+                    animationSpec = tween(1200),
+                    label = "cosmosWallpaperCrossfade"
+                ) { resId ->
+                    Image(
+                        painter = painterResource(id = resId),
+                        contentDescription = activeScene.name,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
                     )
                 }
-            }
 
-            // Render Shooting Star / Meteor streak in Dark Mode
-            if (isDark) {
-                // Active during the first 18% of the cycle
-                if (shootingStarProgress < 0.18f) {
-                    val progress = shootingStarProgress / 0.18f
-                    val startX = width * 0.85f - (progress * width * 0.70f)
-                    val startY = height * 0.10f + (progress * height * 0.30f)
-                    val trailLength = width * 0.22f
-                    val endX = startX + trailLength * 0.8f
-                    val endY = startY - trailLength * 0.35f
-                    val meteorAlpha = (1f - progress).coerceIn(0f, 1f) * 0.85f
+                if (isDark) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color(0x9E090B16),
+                                        Color(0xBC0B0D18),
+                                        Color(0xD80B0D18),
+                                        Color(0xF2070912)
+                                    )
+                                )
+                            )
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color(0xC0EEF2FF),
+                                        Color(0xD4F5F3FF),
+                                        Color(0xE8EEF2FF),
+                                        Color(0xF5FFFFFF)
+                                    )
+                                )
+                            )
+                    )
+                }
 
-                    drawLine(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                activeScene.starlightAccent.copy(alpha = meteorAlpha * 0.5f),
-                                Color.White.copy(alpha = meteorAlpha)
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val width = size.width
+                    val height = size.height
+                    stars.forEach { star ->
+                        val dynamicAlpha = (star.alpha * twinkleFactor * star.twinkleSpeed).coerceIn(0.15f, 1f)
+                        val starColor = if (isDark) Color.White.copy(alpha = dynamicAlpha) else activeScene.starlightAccent.copy(alpha = dynamicAlpha * 0.7f)
+                        drawCircle(
+                            color = starColor,
+                            radius = star.radius,
+                            center = Offset(star.normX * width, star.normY * height)
+                        )
+                    }
+                    if (isDark && shootingStarProgress < 0.18f) {
+                        val progress = shootingStarProgress / 0.18f
+                        val startX = width * 0.85f - (progress * width * 0.70f)
+                        val startY = height * 0.10f + (progress * height * 0.30f)
+                        val trailLength = width * 0.22f
+                        val endX = startX + trailLength * 0.8f
+                        val endY = startY - trailLength * 0.35f
+                        val meteorAlpha = (1f - progress).coerceIn(0f, 1f) * 0.85f
+                        drawLine(
+                            brush = Brush.linearGradient(
+                                colors = listOf(Color.Transparent, secondaryCol.copy(alpha = meteorAlpha * 0.5f), Color.White.copy(alpha = meteorAlpha)),
+                                start = Offset(endX, endY),
+                                end = Offset(startX, startY)
                             ),
                             start = Offset(endX, endY),
-                            end = Offset(startX, startY)
-                        ),
-                        start = Offset(endX, endY),
-                        end = Offset(startX, startY),
-                        strokeWidth = 3f,
-                        cap = StrokeCap.Round
+                            end = Offset(startX, startY),
+                            strokeWidth = 3f,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                }
+            }
+
+            AppUiStyle.BENTO -> {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(primaryCol.copy(alpha = if (isDark) 0.14f else 0.08f), Color.Transparent),
+                            center = Offset(size.width * 0.9f, size.height * 0.08f),
+                            radius = size.width * 0.75f
+                        )
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(secondaryCol.copy(alpha = if (isDark) 0.08f else 0.05f), Color.Transparent),
+                            center = Offset(size.width * 0.1f, size.height * 0.85f),
+                            radius = size.width * 0.7f
+                        )
+                    )
+                }
+            }
+
+            AppUiStyle.ZEN -> {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val pulse = 0.85f + 0.15f * twinkleFactor
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(primaryCol.copy(alpha = if (isDark) 0.15f else 0.10f), Color.Transparent),
+                            center = Offset(size.width * 0.5f, size.height * 0.28f),
+                            radius = size.width * 0.75f * pulse
+                        )
+                    )
+                }
+            }
+
+            AppUiStyle.COCKPIT -> {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val step = 56f
+                    val gridCol = outlineCol.copy(alpha = if (isDark) 0.22f else 0.18f)
+                    var x = 0f
+                    while (x < size.width) {
+                        drawLine(gridCol, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                        x += step
+                    }
+                    var y = 0f
+                    while (y < size.height) {
+                        drawLine(gridCol, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                        y += step
+                    }
+                }
+            }
+
+            AppUiStyle.SWISS -> {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val stepX = size.width / 4f
+                    val stepY = size.height / 6f
+                    val markCol = outlineCol.copy(alpha = 0.45f)
+                    for (ix in 1..3) {
+                        for (iy in 1..5) {
+                            val cx = ix * stepX
+                            val cy = iy * stepY
+                            drawLine(markCol, Offset(cx - 8f, cy), Offset(cx + 8f, cy), strokeWidth = 1.2f)
+                            drawLine(markCol, Offset(cx, cy - 8f), Offset(cx, cy + 8f), strokeWidth = 1.2f)
+                        }
+                    }
+                }
+            }
+
+            AppUiStyle.NOTHING_OS -> {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val dotSpacing = 44f
+                    val dotCol = outlineCol.copy(alpha = if (isDark) 0.42f else 0.35f)
+                    var x = dotSpacing / 2f
+                    while (x < size.width) {
+                        var y = dotSpacing / 2f
+                        while (y < size.height) {
+                            drawCircle(dotCol, radius = 1.5f, center = Offset(x, y))
+                            y += dotSpacing
+                        }
+                        x += dotSpacing
+                    }
+                    // Subtle signature Glyph trace circle behind top area
+                    drawCircle(
+                        color = outlineCol.copy(alpha = if (isDark) 0.25f else 0.18f),
+                        radius = size.width * 0.42f,
+                        center = Offset(size.width * 0.5f, size.height * 0.26f),
+                        style = Stroke(width = 2f)
                     )
                 }
             }
         }
 
-        // 4. Foreground UI Content inside the cosmic container
+        // Foreground UI Content inside the styled container
         content()
     }
 }

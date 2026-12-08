@@ -239,6 +239,7 @@ fun LimitCrossesNavGraph(
                     }
                 },
                 onNavigateToAbout = { navController.navigate(Screen.About.route) },
+                onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
                 onLoggedOut = {
                     navController.navigate(Screen.Welcome.route) {
                         popUpTo(0) { inclusive = true }
@@ -279,7 +280,16 @@ fun LimitCrossesNavGraph(
             AboutScreen(
                 aboutViewModel = aboutViewModel,
                 onBack = { navController.popBackStack() },
+                onReplayWhatsNewDemo = { navController.navigate(Screen.WhatsNewDemo.route) },
                 onNavigateToPrivacy = { navController.navigate(Screen.Privacy.route) }
+            )
+        }
+
+        composable(Screen.WhatsNewDemo.route) {
+            com.limitcrosses.app.ui.components.WhatsNewDemoScreen(
+                onTryUiSwitcher = { navController.navigate(Screen.Settings.route) },
+                onOpenAboutUpdates = null,
+                onCompleteDemo = { navController.popBackStack() }
             )
         }
 

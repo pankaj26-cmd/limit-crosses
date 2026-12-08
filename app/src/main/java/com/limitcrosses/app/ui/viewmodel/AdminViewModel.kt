@@ -255,6 +255,31 @@ class AdminViewModel(
         }
     }
 
+    fun grantDirectExtension(
+        targetUserId: String,
+        grantedMinutes: Int,
+        reason: String
+    ) {
+        if (grantedMinutes !in 1..AllowanceCalculator.MAX_ADMIN_EXTENSION_MINUTES) {
+            _uiState.value = _uiState.value.copy(
+                errorMessage = "Extension must be between 1 and ${AllowanceCalculator.MAX_ADMIN_EXTENSION_MINUTES} minutes (2 hours)."
+            )
+            return
+        }
+        viewModelScope.launch {
+            val admin = authRepository.getActiveUser() ?: return@launch
+            val res = adminRepository.grantDirectExtension(admin.id, targetUserId, grantedMinutes, reason)
+            res.onSuccess {
+                _uiState.value = _uiState.value.copy(
+                    successMessage = "Extended user's time by +$grantedMinutes min today."
+                )
+                refreshAll()
+            }.onFailure { ex ->
+                _uiState.value = _uiState.value.copy(errorMessage = ex.message ?: "Failed to extend user time.")
+            }
+        }
+    }
+
     fun reviewDeletionRequest(requestId: String, approved: Boolean, notes: String? = null) {
         viewModelScope.launch {
             val admin = authRepository.getActiveUser() ?: return@launch

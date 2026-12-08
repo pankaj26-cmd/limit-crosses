@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,7 +29,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limitcrosses.app.R
-import com.limitcrosses.app.core.model.AppUsageInfo
 import com.limitcrosses.app.core.model.UserRole
 import com.limitcrosses.app.ui.components.PankajYadavFooter
 import com.limitcrosses.app.ui.theme.*
@@ -62,6 +59,7 @@ fun DashboardScreen(
 
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showRestrictedSettingsGuide by remember { mutableStateOf(false) }
+    val currentUiStyle = LocalUiStyle.current
 
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -144,6 +142,95 @@ fun DashboardScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = CosmicBackground)
             )
+        },
+        floatingActionButton = {
+            if (currentUiStyle == AppUiStyle.SPATIAL) {
+                ExtendedFloatingActionButton(
+                    onClick = onNavigateToPuzzles,
+                    containerColor = CosmicPrimary,
+                    contentColor = Color.White,
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Icon(Icons.Default.Extension, contentDescription = null)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Puzzles +Time", fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        bottomBar = {
+            if (currentUiStyle != AppUiStyle.SPATIAL) {
+                Surface(
+                    color = if (currentUiStyle == AppUiStyle.ZEN || currentUiStyle == AppUiStyle.NOTHING_OS) {
+                        CosmicSurface.copy(alpha = 0.94f)
+                    } else {
+                        CosmicSurface
+                    },
+                    shape = when (currentUiStyle) {
+                        AppUiStyle.ZEN, AppUiStyle.NOTHING_OS -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                        AppUiStyle.SWISS -> RoundedCornerShape(0.dp)
+                        else -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                    },
+                    border = BorderStroke(1.dp, CosmicCardBorder)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf(
+                            Triple("Home", Icons.Default.Home, {}),
+                            Triple("Puzzles", Icons.Default.Extension, onNavigateToPuzzles),
+                            Triple("Cosmos", Icons.Default.Public, onNavigateToCosmos),
+                            Triple("About", Icons.Default.Info, onNavigateToAbout)
+                        ).forEachIndexed { idx, (label, icon, action) ->
+                            val isActive = idx == 0
+                            Column(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { action() }
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                if (currentUiStyle == AppUiStyle.SWISS || currentUiStyle == AppUiStyle.NOTHING_OS) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (isActive) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(CosmicPrimary)
+                                            )
+                                            Spacer(modifier = Modifier.width(5.dp))
+                                        }
+                                        Text(
+                                            text = label.uppercase(),
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isActive) FontWeight.Black else FontWeight.SemiBold,
+                                            color = if (isActive) CosmicTextPrimary else CosmicTextMuted
+                                        )
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = label,
+                                        tint = if (isActive) CosmicPrimary else CosmicTextMuted,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = label,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isActive) CosmicPrimary else CosmicTextMuted
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     ) { paddingValues ->
         Column(
@@ -448,285 +535,21 @@ fun DashboardScreen(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // GORGEOUS MAIN REMAINING GAUGE CARD (Bug 3 Fix)
-            val report = usageReport
-            val remainingMin = if (report != null) (report.remainingSeconds / 60L).toInt() else 30
-            val totalUsedMin = if (report != null) (report.totalUsedSeconds / 60L).toInt() else 0
-            val limitMin = report?.dailyLimitMinutes ?: 30
-
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onNavigateToUsage() },
-                shape = RoundedCornerShape(24.dp),
-                color = CosmicCard,
-                border = BorderStroke(1.dp, CosmicCardBorder),
-                shadowElevation = 8.dp
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    CosmicCard,
-                                    CosmicSurface.copy(alpha = 0.9f)
-                                )
-                            )
-                        )
-                        .padding(22.dp)
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = stringResource(R.string.dash_remaining_label),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = CosmicTextSecondary
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Glowing Circular Remaining Minutes Indicator
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(140.dp)
-                        ) {
-                            val progressFraction = if (limitMin > 0 && report != null) {
-                                (report.totalUsedSeconds.toFloat() / (limitMin * 60f)).coerceIn(0f, 1f)
-                            } else 0f
-                            val animatedProgress by animateFloatAsState(
-                                targetValue = progressFraction,
-                                animationSpec = tween(durationMillis = 800),
-                                label = "gaugeProgress"
-                            )
-
-                            // Track Ring
-                            CircularProgressIndicator(
-                                progress = { 1f },
-                                modifier = Modifier.fillMaxSize(),
-                                strokeWidth = 10.dp,
-                                color = CosmicSurface,
-                                trackColor = Color.Transparent
-                            )
-
-                            // Progress Ring
-                            CircularProgressIndicator(
-                                progress = { (1f - animatedProgress).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxSize(),
-                                strokeWidth = 10.dp,
-                                color = if (remainingMin > 5) CosmicSecondary else CosmicDanger,
-                                trackColor = Color.Transparent
-                            )
-
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "$remainingMin",
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    fontSize = 48.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = if (remainingMin > 5) CosmicTextPrimary else CosmicDanger
-                                )
-                                Text(
-                                    text = "MINUTES",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
-                                    color = CosmicTextMuted
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Stats Pills
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = CosmicSurface,
-                                border = BorderStroke(1.dp, CosmicCardBorder)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = "${stringResource(R.string.dash_daily_limit_label)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = CosmicTextMuted
-                                    )
-                                    Text(
-                                        text = "$limitMin m",
-                                        fontWeight = FontWeight.Bold,
-                                        color = CosmicTextPrimary,
-                                        fontSize = 16.sp
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = CosmicSurface,
-                                border = BorderStroke(1.dp, CosmicCardBorder)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = "${stringResource(R.string.dash_total_used_label)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = CosmicTextMuted
-                                    )
-                                    Text(
-                                        text = if (report != null && report.totalUsedSeconds in 1..59) "< 1 m" else "$totalUsedMin m",
-                                        fontWeight = FontWeight.Bold,
-                                        color = CosmicPrimary,
-                                        fontSize = 16.sp
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(Icons.Default.Schedule, contentDescription = null, tint = CosmicTextMuted, modifier = Modifier.size(13.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.dash_reset_timer_prefix, resetTimerStr),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CosmicTextMuted
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Per-App Usage Breakdown
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.dash_per_app_breakdown),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = CosmicTextPrimary
-                )
-                Text(
-                    text = "Combined 0–45m Cap",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = CosmicSecondary
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            val apps = report?.apps ?: emptyList()
-            apps.forEach { appInfo ->
-                AppUsageCard(appInfo = appInfo, limitMin = limitMin)
-                Spacer(modifier = Modifier.height(10.dp))
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Action: Request Extra Time (Triggers 5-level deterministic puzzles)
-            Button(
-                onClick = onNavigateToPuzzles,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = CosmicPrimary),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
-            ) {
-                Icon(Icons.Default.Extension, contentDescription = null, tint = Color.White)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.dash_btn_puzzle_extension),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = Color.White
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Action: Learn Cosmos (Independent Educational Section)
-            OutlinedButton(
-                onClick = onNavigateToCosmos,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicSecondary),
-                border = BorderStroke(1.dp, CosmicSecondary)
-            ) {
-                Icon(Icons.Default.Public, contentDescription = null, tint = CosmicSecondary)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.nav_cosmos),
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = CosmicSecondary
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Quick Diagnostic / Permissions Health Button
-            OutlinedButton(
-                onClick = onNavigateToPermissions,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(46.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicTextSecondary),
-                border = BorderStroke(1.dp, CosmicCardBorder)
-            ) {
-                Icon(Icons.Default.Security, contentDescription = null, tint = CosmicTextSecondary, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Permission Health & Settings",
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp,
-                    color = CosmicTextSecondary
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // About, Updates & Share APK Shortcut
-            OutlinedButton(
-                onClick = onNavigateToAbout,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(46.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicSecondary),
-                border = BorderStroke(1.dp, CosmicPrimary.copy(alpha = 0.6f))
-            ) {
-                Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = CosmicSecondary, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "About • Check Updates & Share APK (v${com.limitcrosses.app.BuildConfig.VERSION_NAME})",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    color = CosmicTextPrimary
-                )
-            }
+            // Style-Aware Adaptive Dashboard Body (6 Distinct UI Architectures)
+            StyledDashboardBody(
+                uiStyle = currentUiStyle,
+                report = usageReport,
+                activeBonusMinutes = activeBonusMinutes,
+                pendingRequestMinutes = pendingRequestMinutes,
+                resetTimerStr = resetTimerStr,
+                isTrackingActive = usageReport?.trackingActive == true,
+                onNavigateToUsage = onNavigateToUsage,
+                onNavigateToPuzzles = onNavigateToPuzzles,
+                onNavigateToCosmos = onNavigateToCosmos,
+                onNavigateToPermissions = onNavigateToPermissions,
+                onNavigateToAbout = onNavigateToAbout,
+                onNavigateToLimitReached = onNavigateToLimitReached
+            )
 
             // CREATOR FOOTER: Pankaj Yadav (Bug 4 Fix)
             Spacer(modifier = Modifier.height(16.dp))
@@ -838,91 +661,6 @@ fun DashboardScreen(
             containerColor = CosmicCard,
             shape = RoundedCornerShape(16.dp)
         )
-    }
-}
-
-@Composable
-private fun AppUsageCard(appInfo: AppUsageInfo, limitMin: Int) {
-    val usedMin = (appInfo.usageSeconds / 60L).toInt()
-    val brandColor = when (appInfo.packageName) {
-        "com.facebook.katana" -> BrandFacebook
-        "com.instagram.android" -> BrandInstagram
-        "com.snapchat.android" -> BrandSnapchat
-        else -> CosmicPrimary
-    }
-
-    val fraction = if (limitMin > 0) (usedMin.toFloat() / limitMin.toFloat()).coerceIn(0f, 1f) else 0f
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = CosmicCard,
-        border = BorderStroke(1.dp, CosmicCardBorder)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(brandColor.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(brandColor)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = appInfo.displayName,
-                            fontWeight = FontWeight.Bold,
-                            color = CosmicTextPrimary,
-                            fontSize = 15.sp
-                        )
-                        Text(
-                            text = appInfo.targetDomain,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = CosmicTextMuted
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = CosmicSurface
-                ) {
-                    Text(
-                        text = if (appInfo.usageSeconds in 1..59) "< 1 min" else "$usedMin min",
-                        fontWeight = FontWeight.ExtraBold,
-                        color = CosmicTextPrimary,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Individual micro progress bar
-            LinearProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp)),
-                color = brandColor,
-                trackColor = CosmicSurface
-            )
-        }
     }
 }
 

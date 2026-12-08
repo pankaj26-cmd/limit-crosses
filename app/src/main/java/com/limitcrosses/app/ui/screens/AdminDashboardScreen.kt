@@ -49,6 +49,7 @@ fun AdminDashboardScreen(
     authViewModel: AuthViewModel? = null,
     onBack: () -> Unit,
     onNavigateToAbout: () -> Unit = {},
+    onNavigateToSettings: () -> Unit = {},
     onLoggedOut: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -78,6 +79,10 @@ fun AdminDashboardScreen(
     var inviteNotes by remember { mutableStateOf("") }
 
     var showModifyLimitDialog by remember { mutableStateOf(false) }
+    var showExtendTimeDialog by remember { mutableStateOf(false) }
+    var targetUserToExtend by remember { mutableStateOf<UserAccount?>(null) }
+    var extendMinutesInput by remember { mutableStateOf("60") }
+    var extendReasonInput by remember { mutableStateOf("") }
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
     var importCodeInput by remember { mutableStateOf("") }
@@ -98,6 +103,9 @@ fun AdminDashboardScreen(
                 actions = {
                     IconButton(onClick = { viewModel.refreshAll() }) {
                         Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh), tint = CosmicTextPrimary)
+                    }
+                    IconButton(onClick = onNavigateToSettings) {
+                        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.nav_settings), tint = CosmicTextPrimary)
                     }
                     IconButton(onClick = onNavigateToAbout) {
                         Icon(Icons.Default.Info, contentDescription = stringResource(R.string.about_title), tint = CosmicSecondary)
@@ -610,21 +618,44 @@ fun AdminDashboardScreen(
 
                                             Spacer(modifier = Modifier.height(12.dp))
 
-                                            OutlinedButton(
-                                                onClick = {
-                                                    targetUserToModify = user
-                                                    newLimitInput = baseLimit.toString()
-                                                    auditReasonInput = ""
-                                                    showModifyLimitDialog = true
-                                                },
-                                                shape = RoundedCornerShape(8.dp),
-                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicSecondary),
-                                                border = BorderStroke(1.dp, CosmicSecondary),
-                                                modifier = Modifier.fillMaxWidth().height(38.dp)
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("Modify Daily Base Cap", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        targetUserToModify = user
+                                                        newLimitInput = baseLimit.toString()
+                                                        auditReasonInput = ""
+                                                        showModifyLimitDialog = true
+                                                    },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicSecondary),
+                                                    border = BorderStroke(1.dp, CosmicSecondary),
+                                                    modifier = Modifier.weight(1f).height(40.dp),
+                                                    contentPadding = PaddingValues(horizontal = 6.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text("Base Cap", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                }
+
+                                                Button(
+                                                    onClick = {
+                                                        targetUserToExtend = user
+                                                        extendMinutesInput = "60"
+                                                        extendReasonInput = ""
+                                                        showExtendTimeDialog = true
+                                                    },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = CosmicSuccess),
+                                                    modifier = Modifier.weight(1.25f).height(40.dp),
+                                                    contentPadding = PaddingValues(horizontal = 8.dp)
+                                                ) {
+                                                    Icon(Icons.Default.MoreTime, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text("Extend (Up to 2h)", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black)
+                                                }
                                             }
                                         }
                                     }
@@ -674,13 +705,13 @@ fun AdminDashboardScreen(
 
                                             Spacer(modifier = Modifier.height(12.dp))
 
-                                            Text(text = "Admin Quick Grant (up to 20m):", style = MaterialTheme.typography.labelSmall, color = CosmicSecondary, fontWeight = FontWeight.SemiBold)
+                                            Text(text = "Admin Quick Grant (up to 2 hours / 120m):", style = MaterialTheme.typography.labelSmall, color = CosmicSecondary, fontWeight = FontWeight.SemiBold)
                                             Spacer(modifier = Modifier.height(6.dp))
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
-                                                listOf(5, 10, 15, 20).forEach { mins ->
+                                                listOf(15, 30, 60, 120).forEach { mins ->
                                                     OutlinedButton(
                                                         onClick = {
                                                             viewModel.reviewExtension(req.id, ExtensionStatus.MODIFIED, mins, "Admin granted +${mins}m")
@@ -690,7 +721,7 @@ fun AdminDashboardScreen(
                                                         border = BorderStroke(1.dp, CosmicSecondary),
                                                         contentPadding = PaddingValues(0.dp)
                                                     ) {
-                                                        Text("+$mins m", fontSize = 11.sp, color = CosmicSecondary, fontWeight = FontWeight.Bold)
+                                                        Text(if (mins == 120) "+2h" else "+${mins}m", fontSize = 11.sp, color = CosmicSecondary, fontWeight = FontWeight.Bold)
                                                     }
                                                 }
                                             }
@@ -703,7 +734,7 @@ fun AdminDashboardScreen(
                                             ) {
                                                 Button(
                                                     onClick = {
-                                                        val granted = req.requestedMinutes.coerceIn(1, 45)
+                                                        val granted = req.requestedMinutes.coerceIn(1, 120)
                                                         viewModel.reviewExtension(req.id, ExtensionStatus.APPROVED, granted, "Approved by Admin")
                                                     },
                                                     colors = ButtonDefaults.buttonColors(containerColor = CosmicSuccess),
@@ -950,6 +981,105 @@ fun AdminDashboardScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showModifyLimitDialog = false }) {
+                    Text(stringResource(R.string.action_cancel), color = CosmicTextSecondary)
+                }
+            },
+            containerColor = CosmicCard,
+            shape = RoundedCornerShape(16.dp)
+        )
+    }
+
+    if (showExtendTimeDialog && targetUserToExtend != null) {
+        val extNum = extendMinutesInput.toIntOrNull()
+        val isValidExtend = extNum != null && extNum in 1..120
+        AlertDialog(
+            onDismissRequest = { showExtendTimeDialog = false },
+            title = {
+                Text(
+                    text = "Extend Time for ${targetUserToExtend?.fullName}",
+                    fontWeight = FontWeight.Bold,
+                    color = CosmicTextPrimary
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Grant immediate bonus screen time today (from 1 minute up to 120 minutes / 2 hours). Resets automatically at midnight.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CosmicTextSecondary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(15, 30, 60, 90, 120).forEach { preset ->
+                            val sel = extendMinutesInput == preset.toString()
+                            OutlinedButton(
+                                onClick = { extendMinutesInput = preset.toString() },
+                                modifier = Modifier.weight(1f).height(36.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(0.dp),
+                                border = BorderStroke(1.dp, if (sel) CosmicSuccess else CosmicCardBorder),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (sel) CosmicSuccess.copy(alpha = 0.2f) else CosmicSurface
+                                )
+                            ) {
+                                Text(
+                                    text = if (preset == 120) "2h" else if (preset == 60) "1h" else "${preset}m",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (sel) CosmicSuccess else CosmicTextPrimary
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = extendMinutesInput,
+                        onValueChange = { input -> extendMinutesInput = input.filter { it.isDigit() } },
+                        label = { Text("Extra Minutes Today (1–120 min / 2 hrs)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        isError = !isValidExtend
+                    )
+                    if (!isValidExtend) {
+                        Text(
+                            text = "Enter between 1 and 120 minutes (up to 2 hours).",
+                            color = CosmicDanger,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    OutlinedTextField(
+                        value = extendReasonInput,
+                        onValueChange = { extendReasonInput = it },
+                        label = { Text("Note / Reason (optional)") },
+                        placeholder = { Text("e.g., Weekend 2-hour extension") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val mins = extNum ?: 60
+                        viewModel.grantDirectExtension(
+                            targetUserId = targetUserToExtend!!.id,
+                            grantedMinutes = mins,
+                            reason = extendReasonInput.ifBlank { "Extended +$mins min by Admin" }
+                        )
+                        showExtendTimeDialog = false
+                    },
+                    enabled = isValidExtend,
+                    colors = ButtonDefaults.buttonColors(containerColor = CosmicSuccess)
+                ) {
+                    Text("Grant +${extNum ?: 0}m", fontWeight = FontWeight.ExtraBold, color = Color.Black)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExtendTimeDialog = false }) {
                     Text(stringResource(R.string.action_cancel), color = CosmicTextSecondary)
                 }
             },

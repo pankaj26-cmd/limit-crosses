@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 
-// === Fixed Static Base Colors ===
+// === Legacy / Shared Brand Colors ===
 val DeepCosmosVoid = Color(0xFF070A14)
 val DeepCosmosNavy = Color(0xFF0F1526)
 val DeepCosmosCard = Color(0xCC16223E)
@@ -16,14 +16,13 @@ val SolarDawnSurface = Color(0xEEFFFFFF)
 val SolarDawnCard = Color(0xF5F8FAFC)
 val SolarDawnBorder = Color(0xFFCBD5E1)
 
-// === Static Base Palettes for ColorSchemes ===
 val BaseCosmicPrimary = Color(0xFF8B5CF6)
 val BaseCosmicLightPrimary = Color(0xFF6D28D9)
 val BaseCosmicSecondary = Color(0xFF00E5FF)
 val BaseCosmicLightSecondary = Color(0xFF0284C7)
 
 val BaseBrandSnapchat = Color(0xFFFFFC00)
-val BaseBrandSnapchatLight = Color(0xFFB45309) // Deep amber gold with high contrast on white/light cards
+val BaseBrandSnapchatLight = Color(0xFFB45309)
 
 val BaseCosmicSuccess = Color(0xFF10B981)
 val BaseCosmicLightSuccess = Color(0xFF059669)
@@ -37,44 +36,36 @@ val BrandInstagram = Color(0xFFE1306C)
 val CosmicAccent = Color(0xFFFF4081)
 val CosmicPrimaryVariant = Color(0xFF7C3AED)
 
-// === Dynamic Composable Tokens (Auto-adapts to Light & Dark Theme for Crisp Contrast) ===
-private val isLightMode: Boolean
-    @Composable
-    @ReadOnlyComposable
-    get() {
-        val bg = MaterialTheme.colorScheme.background
-        return (0.2126f * bg.red + 0.7152f * bg.green + 0.0722f * bg.blue) > 0.5f
-    }
-
+// === Dynamic Style-Aware Composable Tokens ===
 val CosmicPrimary: Color
     @Composable
     @ReadOnlyComposable
-    get() = if (isLightMode) BaseCosmicLightPrimary else BaseCosmicPrimary
+    get() = MaterialTheme.colorScheme.primary
 
 val CosmicSecondary: Color
     @Composable
     @ReadOnlyComposable
-    get() = if (isLightMode) BaseCosmicLightSecondary else BaseCosmicSecondary
+    get() = MaterialTheme.colorScheme.secondary
 
 val BrandSnapchat: Color
     @Composable
     @ReadOnlyComposable
-    get() = if (isLightMode) BaseBrandSnapchatLight else BaseBrandSnapchat
+    get() = if (LocalIsDarkTheme.current) BaseBrandSnapchat else BaseBrandSnapchatLight
 
 val CosmicSuccess: Color
     @Composable
     @ReadOnlyComposable
-    get() = if (isLightMode) BaseCosmicLightSuccess else BaseCosmicSuccess
+    get() = if (LocalIsDarkTheme.current) BaseCosmicSuccess else BaseCosmicLightSuccess
 
 val CosmicWarning: Color
     @Composable
     @ReadOnlyComposable
-    get() = if (isLightMode) BaseCosmicLightWarning else BaseCosmicWarning
+    get() = if (LocalIsDarkTheme.current) BaseCosmicWarning else BaseCosmicLightWarning
 
 val CosmicDanger: Color
     @Composable
     @ReadOnlyComposable
-    get() = if (isLightMode) BaseCosmicLightDanger else BaseCosmicDanger
+    get() = MaterialTheme.colorScheme.error
 
 val CosmicBackground: Color
     @Composable
@@ -109,4 +100,4 @@ val CosmicTextSecondary: Color
 val CosmicTextMuted: Color
     @Composable
     @ReadOnlyComposable
-    get() = if (isLightMode) Color(0xFF475569) else Color(0xFF94A3B8)
+    get() = if (LocalIsDarkTheme.current) Color(0xFF94A3B8) else Color(0xFF64748B)

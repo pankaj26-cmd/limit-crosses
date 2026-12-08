@@ -15,11 +15,23 @@ import com.limitcrosses.app.core.model.UserStatus
 import com.limitcrosses.app.data.local.LocalDataStorage
 import com.limitcrosses.app.domain.repository.AuthRepository
 import com.limitcrosses.app.platform.service.AppMonitorBlockerService
+import com.limitcrosses.app.ui.components.CosmicBackgroundContainer
+import com.limitcrosses.app.ui.components.LaunchAnimationOverlay
+import com.limitcrosses.app.ui.components.UiStylePickerScreen
+import com.limitcrosses.app.ui.components.WhatsNewDemoScreen
 import com.limitcrosses.app.ui.navigation.LimitCrossesNavGraph
 import com.limitcrosses.app.ui.navigation.Screen
 import com.limitcrosses.app.ui.theme.AppThemeMode
+import com.limitcrosses.app.ui.theme.AppUiStyle
 import com.limitcrosses.app.ui.theme.LimitCrossesTheme
 import org.koin.android.ext.android.inject
+
+private enum class LaunchOverlayStage {
+    SPLASH_ANIMATION,
+    UI_PICKER,
+    WHATS_NEW_DEMO,
+    MAIN_APP
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -33,8 +45,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Check if opened due to limit reached event
-        if (intent?.action == AppMonitorBlockerService.ACTION_LIMIT_REACHED) {
+        val openedByBlocker = intent?.action == AppMonitorBlockerService.ACTION_LIMIT_REACHED
+        if (openedByBlocker) {
             pendingLimitReachedRoute = true
         }
 
@@ -45,17 +57,38 @@ class MainActivity : ComponentActivity() {
             pendingInviteCode = deepLinkCode
         }
 
+        val initialNeedsWhatsNew = BuildConfig.VERSION_CODE > localDataStorage.getLastSeenVersionCode()
+        val initialShowUiPicker = localDataStorage.shouldShowUiPickerOnLaunch()
+
         setContent {
             val themeModeString by localDataStorage.themeModeFlow.collectAsState()
+            val uiStyleString by localDataStorage.uiStyleFlow.collectAsState()
             val currentThemeMode = AppThemeMode.fromId(themeModeString)
+            val currentUiStyle = AppUiStyle.fromId(uiStyleString)
+
+            var showPickerPreference by remember { mutableStateOf(initialShowUiPicker) }
+            var needsWhatsNew by remember { mutableStateOf(initialNeedsWhatsNew) }
+            var launchStage by remember {
+                mutableStateOf(
+                    if (openedByBlocker || !pendingInviteCode.isNullOrBlank()) {
+                        LaunchOverlayStage.MAIN_APP
+                    } else {
+                        LaunchOverlayStage.SPLASH_ANIMATION
+                    }
+                )
+            }
 
             LimitCrossesTheme(
                 themeMode = currentThemeMode,
+                uiStyle = currentUiStyle,
                 onThemeChange = { newMode ->
                     localDataStorage.setAppThemeMode(newMode.id)
+                },
+                onUiStyleChange = { newStyle ->
+                    localDataStorage.setAppUiStyle(newStyle.id)
                 }
             ) {
-                com.limitcrosses.app.ui.components.CosmicBackgroundContainer {
+                CosmicBackgroundContainer {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = androidx.compose.ui.graphics.Color.Transparent
@@ -65,7 +98,6 @@ class MainActivity : ComponentActivity() {
                         val user by authRepository.getCurrentUserFlow().collectAsState(initial = initialUser)
                         val hostNavController = rememberNavController().also { navController = it }
 
-                        // Check if current user has already configured and locked their limit
                         val limitConfig = user?.let { localDataStorage.getLimitConfig(it.id) }
                         val isLimitLocked = limitConfig?.isLocked == true
 
@@ -104,10 +136,71 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        LimitCrossesNavGraph(
-                            navController = hostNavController,
-                            startDestination = startDestination
-                        )
+                        when (launchStage) {
+                            LaunchOverlayStage.SPLASH_ANIMATION -> {
+                                LaunchAnimationOverlay(
+                                    uiStyle = currentUiStyle,
+                                    onAnimationFinished = {
+                                        launchStage = when {
+                                            initialShowUiPicker -> LaunchOverlayStage.UI_PICKER
+                                            needsWhatsNew -> LaunchOverlayStage.WHATS_NEW_DEMO
+                                            else -> LaunchOverlayStage.MAIN_APP
+                                        }
+                                    }
+                                )
+                            }
+
+                            LaunchOverlayStage.UI_PICKER -> {
+                                UiStylePickerScreen(
+                                    currentStyle = currentUiStyle,
+                                    currentThemeMode = currentThemeMode,
+                                    showOnLaunchEnabled = showPickerPreference,
+                                    onSelectStyle = { newStyle ->
+                                        localDataStorage.setAppUiStyle(newStyle.id)
+                                    },
+                                    onSelectThemeMode = { newMode ->
+                                        localDataStorage.setAppThemeMode(newMode.id)
+                                    },
+                                    onToggleShowOnLaunch = { enabled ->
+                                        showPickerPreference = enabled
+                                        localDataStorage.setShowUiPickerOnLaunch(enabled)
+                                    },
+                                    onConfirmContinue = {
+                                        launchStage = if (needsWhatsNew) {
+                                            LaunchOverlayStage.WHATS_NEW_DEMO
+                                        } else {
+                                            LaunchOverlayStage.MAIN_APP
+                                        }
+                                    }
+                                )
+                            }
+
+                            LaunchOverlayStage.WHATS_NEW_DEMO -> {
+                                WhatsNewDemoScreen(
+                                    onTryUiSwitcher = {
+                                        launchStage = LaunchOverlayStage.UI_PICKER
+                                    },
+                                    onOpenAboutUpdates = {
+                                        localDataStorage.setLastSeenVersionCode(BuildConfig.VERSION_CODE)
+                                        needsWhatsNew = false
+                                        launchStage = LaunchOverlayStage.MAIN_APP
+                                        hostNavController.navigate(Screen.About.route)
+                                    },
+                                    onCompleteDemo = {
+                                        localDataStorage.setLastSeenVersionCode(BuildConfig.VERSION_CODE)
+                                        needsWhatsNew = false
+                                        launchStage = LaunchOverlayStage.MAIN_APP
+                                    }
+                                )
+                            }
+
+                            LaunchOverlayStage.MAIN_APP -> {
+                                LimitCrossesNavGraph(
+                                    navController = hostNavController,
+                                    startDestination = startDestination
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -40,6 +40,13 @@ interface BackendClient {
         adminNotes: String?
     ): Result<ExtensionRequest>
 
+    suspend fun adminGrantDirectExtension(
+        adminId: String,
+        targetUserId: String,
+        grantedMinutes: Int,
+        reason: String
+    ): Result<ExtensionRequest>
+
     suspend fun adminGenerateInvite(
         adminId: String,
         defaultLimitMinutes: Int,

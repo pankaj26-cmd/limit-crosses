@@ -52,7 +52,8 @@ data class RemoteExtensionDecision(
     val status: ExtensionStatus,
     val grantedMinutes: Int,
     val adminNotes: String?,
-    val respondedAtEpochMs: Long
+    val respondedAtEpochMs: Long,
+    val userId: String? = null
 )
 
 data class RemoteLimitUpdate(
@@ -236,7 +237,8 @@ object CloudSyncRelayHelper {
         requestId: String,
         status: ExtensionStatus,
         grantedMinutes: Int,
-        adminNotes: String?
+        adminNotes: String?,
+        userId: String? = null
     ): Boolean = withContext(Dispatchers.IO) {
         val topic = getTopicForInvite(inviteCode)
         val payload = JSONObject().apply {
@@ -246,6 +248,7 @@ object CloudSyncRelayHelper {
             put("grantedMinutes", grantedMinutes)
             put("adminNotes", adminNotes ?: "")
             put("respondedAtEpochMs", System.currentTimeMillis())
+            if (!userId.isNullOrBlank()) put("userId", userId)
         }
         postEvent(topic, payload.toString())
     }
@@ -261,7 +264,8 @@ object CloudSyncRelayHelper {
                     status = ExtensionStatus.valueOf(msg.getString("status")),
                     grantedMinutes = msg.getInt("grantedMinutes"),
                     adminNotes = msg.optString("adminNotes").takeIf { it.isNotEmpty() },
-                    respondedAtEpochMs = msg.optLong("respondedAtEpochMs", System.currentTimeMillis())
+                    respondedAtEpochMs = msg.optLong("respondedAtEpochMs", System.currentTimeMillis()),
+                    userId = msg.optString("userId").takeIf { it.isNotEmpty() }
                 )
                 decisionsMap[dec.requestId] = dec
             }
@@ -462,7 +466,8 @@ object CloudSyncRelayHelper {
                             status = ExtensionStatus.valueOf(msg.getString("status")),
                             grantedMinutes = msg.getInt("grantedMinutes"),
                             adminNotes = msg.optString("adminNotes").takeIf { it.isNotEmpty() },
-                            respondedAtEpochMs = msg.optLong("respondedAtEpochMs", System.currentTimeMillis())
+                            respondedAtEpochMs = msg.optLong("respondedAtEpochMs", System.currentTimeMillis()),
+                            userId = msg.optString("userId").takeIf { it.isNotEmpty() }
                         )
                         extDecs[dec.requestId] = dec
                     } catch (_: Exception) {}

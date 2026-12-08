@@ -36,6 +36,9 @@ class LocalDataStorage(context: Context) {
         private const val KEY_CLOUD_ENDPOINT = "cloud_endpoint"
         private const val KEY_APP_LANGUAGE = "app_language"
         private const val KEY_APP_THEME = "app_theme_mode" // "SYSTEM", "DARK", "LIGHT"
+        private const val KEY_APP_UI_STYLE = "app_ui_style" // "BENTO", "SPATIAL", "ZEN", "COCKPIT", "SWISS", "NOTHING_OS"
+        private const val KEY_SHOW_UI_PICKER_ON_LAUNCH = "show_ui_picker_on_launch"
+        private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
         private const val KEY_USER_USAGE_TELEMETRY_JSON = "user_usage_telemetry_json"
     }
 
@@ -470,6 +473,28 @@ class LocalDataStorage(context: Context) {
     fun setAppThemeMode(mode: String) {
         prefs.edit().putString(KEY_APP_THEME, mode).apply()
         _themeModeFlow.value = mode
+    }
+
+    private val _uiStyleFlow = MutableStateFlow(getAppUiStyle())
+    val uiStyleFlow: StateFlow<String> get() = _uiStyleFlow
+
+    fun getAppUiStyle(): String = prefs.getString(KEY_APP_UI_STYLE, "BENTO") ?: "BENTO"
+
+    fun setAppUiStyle(styleId: String) {
+        prefs.edit().putString(KEY_APP_UI_STYLE, styleId).apply()
+        _uiStyleFlow.value = styleId
+    }
+
+    fun shouldShowUiPickerOnLaunch(): Boolean = prefs.getBoolean(KEY_SHOW_UI_PICKER_ON_LAUNCH, true)
+
+    fun setShowUiPickerOnLaunch(show: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_UI_PICKER_ON_LAUNCH, show).apply()
+    }
+
+    fun getLastSeenVersionCode(): Int = prefs.getInt(KEY_LAST_SEEN_VERSION_CODE, 0)
+
+    fun setLastSeenVersionCode(versionCode: Int) {
+        prefs.edit().putInt(KEY_LAST_SEEN_VERSION_CODE, versionCode).apply()
     }
 
     fun getAppLanguage(): String = prefs.getString(KEY_APP_LANGUAGE, "en") ?: "en"

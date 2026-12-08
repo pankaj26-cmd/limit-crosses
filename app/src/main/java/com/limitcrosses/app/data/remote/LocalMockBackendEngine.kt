@@ -318,7 +318,7 @@ class LocalMockBackendEngine(
         }
         val inviteCode = user.registeredViaInviteCode
 
-        val clampedReq = requestedMinutes.coerceIn(1, 45)
+        val clampedReq = requestedMinutes.coerceIn(1, AllowanceCalculator.MAX_ADMIN_EXTENSION_MINUTES)
         val req = ExtensionRequest(
             id = "ext-" + SecurityManager.generateUuid().take(8),
             userId = userId,
@@ -370,15 +370,15 @@ class LocalMockBackendEngine(
             ?: return@withContext Result.failure(IllegalArgumentException("Extension request not found."))
 
         val effectiveGranted = if (newStatus == ExtensionStatus.APPROVED || newStatus == ExtensionStatus.MODIFIED) {
-            grantedMinutes.coerceIn(1, 45)
+            grantedMinutes.coerceIn(1, AllowanceCalculator.MAX_ADMIN_EXTENSION_MINUTES)
         } else {
             0
         }
 
-        val currentMonitoredUsageSeconds = try {
-            usageStatsHelper.queryMonitoredAppUsage().sumOf { it.usageSeconds }
-        } catch (_: Exception) {
-            0L
+        val currentMonitoredUsageSeconds = if (existing.userId == adminId) {
+            try { usageStatsHelper.queryMonitoredAppUsage().sumOf { it.usageSeconds } } catch (_: Exception) { 0L }
+        } else {
+            localDataStorage.getUserUsageTelemetry(existing.userId)?.totalUsedSeconds ?: existing.usageSecondsAtRequest
         }
 
         // Anchor baseline to user's usage when requested or approved
@@ -403,7 +403,8 @@ class LocalMockBackendEngine(
                     requestId = requestId,
                     status = newStatus,
                     grantedMinutes = effectiveGranted,
-                    adminNotes = adminNotes
+                    adminNotes = adminNotes,
+                    userId = existing.userId
                 )
             } catch (_: Exception) {}
         }
@@ -421,6 +422,76 @@ class LocalMockBackendEngine(
         )
 
         Result.success(updated)
+    }
+
+    override suspend fun adminGrantDirectExtension(
+        adminId: String,
+        targetUserId: String,
+        grantedMinutes: Int,
+        reason: String
+    ): Result<ExtensionRequest> = withContext(Dispatchers.IO) {
+        val admin = localDataStorage.getUserById(adminId)
+        if (admin?.role != UserRole.ADMIN) {
+            return@withContext Result.failure(SecurityException("Unauthorized: Admin privilege required."))
+        }
+        val targetUser = localDataStorage.getUserById(targetUserId)
+            ?: return@withContext Result.failure(IllegalArgumentException("Target user not found."))
+
+        val clampedGranted = grantedMinutes.coerceIn(1, AllowanceCalculator.MAX_ADMIN_EXTENSION_MINUTES)
+        val now = System.currentTimeMillis()
+        val remoteOrLocalUsageSec = if (targetUserId == adminId) {
+            try { usageStatsHelper.queryMonitoredAppUsage().sumOf { it.usageSeconds } } catch (_: Exception) { 0L }
+        } else {
+            localDataStorage.getUserUsageTelemetry(targetUserId)?.totalUsedSeconds ?: 0L
+        }
+        val baseCfg = localDataStorage.getLimitConfig(targetUserId)?.dailyLimitMinutes ?: 30
+        val effectiveBaseline = maxOf(remoteOrLocalUsageSec, baseCfg * 60L)
+        val inviteCode = targetUser.registeredViaInviteCode
+
+        val directReq = ExtensionRequest(
+            id = "adm-ext-" + SecurityManager.generateUuid().take(8),
+            userId = targetUserId,
+            userName = targetUser.fullName,
+            requestedMinutes = clampedGranted,
+            reason = reason.trim().ifBlank { "Direct Admin time extension (+$clampedGranted min)" },
+            status = ExtensionStatus.APPROVED,
+            grantedMinutes = clampedGranted,
+            adminNotes = reason.trim().ifBlank { "Extended directly by Administrator" },
+            requestedAtEpochMs = now,
+            respondedAtEpochMs = now,
+            expiresAtEpochMs = usageStatsHelper.getNextMidnightEpochMs(),
+            usageSecondsAtRequest = remoteOrLocalUsageSec,
+            baselineUsageSecondsAtApproval = effectiveBaseline,
+            inviteCode = inviteCode
+        )
+        localDataStorage.saveExtensionRequest(directReq)
+
+        if (!inviteCode.isNullOrBlank()) {
+            try {
+                CloudSyncRelayHelper.publishExtensionDecision(
+                    inviteCode = inviteCode,
+                    requestId = directReq.id,
+                    status = ExtensionStatus.APPROVED,
+                    grantedMinutes = clampedGranted,
+                    adminNotes = directReq.adminNotes,
+                    userId = targetUserId
+                )
+            } catch (_: Exception) {}
+        }
+
+        localDataStorage.appendAuditLog(
+            AuditLogEntry(
+                id = SecurityManager.generateUuid(),
+                actorId = adminId,
+                actorRole = UserRole.ADMIN,
+                actionType = AuditActionType.EXTENSION_DECIDED,
+                description = "Admin directly extended ${targetUser.fullName}'s allowance by +$clampedGranted min today: '${directReq.reason}'",
+                timestampEpochMs = now,
+                metadata = mapOf("targetUserId" to targetUserId, "grantedMinutes" to clampedGranted.toString())
+            )
+        )
+
+        Result.success(directReq)
     }
 
     override suspend fun adminGenerateInvite(
@@ -623,19 +694,19 @@ class LocalMockBackendEngine(
             InviteTopicEvents()
         }
 
-        // 1. Check for Extension Decisions from Admin
+        // 1. Check for Extension Decisions from Admin (including direct Admin extensions up to 2 hours)
         for (dec in events.extensionDecisions) {
             val localReq = localDataStorage.getAllExtensionRequests().find { it.id == dec.requestId }
+            val currentMonitoredUsageSeconds = try {
+                usageStatsHelper.queryMonitoredAppUsage().sumOf { it.usageSeconds }
+            } catch (_: Exception) {
+                0L
+            }
             if (localReq != null && localReq.status != dec.status) {
-                val currentMonitoredUsageSeconds = try {
-                    usageStatsHelper.queryMonitoredAppUsage().sumOf { it.usageSeconds }
-                } catch (_: Exception) {
-                    0L
-                }
                 val baseline = maxOf(localReq.usageSecondsAtRequest, currentMonitoredUsageSeconds)
                 val updated = localReq.copy(
                     status = dec.status,
-                    grantedMinutes = dec.grantedMinutes,
+                    grantedMinutes = dec.grantedMinutes.coerceIn(0, AllowanceCalculator.MAX_ADMIN_EXTENSION_MINUTES),
                     adminNotes = dec.adminNotes,
                     respondedAtEpochMs = dec.respondedAtEpochMs,
                     expiresAtEpochMs = usageStatsHelper.getNextMidnightEpochMs(),
@@ -649,6 +720,35 @@ class LocalMockBackendEngine(
                         AppBlockerOverlayManager.hideOverlay()
                     } catch (_: Exception) {}
                 }
+            } else if (localReq == null &&
+                (dec.status == ExtensionStatus.APPROVED || dec.status == ExtensionStatus.MODIFIED) &&
+                (dec.userId == null || dec.userId == userId)
+            ) {
+                // Direct proactive extension granted by Admin
+                val granted = dec.grantedMinutes.coerceIn(1, AllowanceCalculator.MAX_ADMIN_EXTENSION_MINUTES)
+                val baseCap = localDataStorage.getLimitConfig(userId)?.dailyLimitMinutes ?: 30
+                val baseline = maxOf(currentMonitoredUsageSeconds, baseCap * 60L)
+                val syncedReq = ExtensionRequest(
+                    id = dec.requestId,
+                    userId = userId,
+                    userName = user.fullName,
+                    requestedMinutes = granted,
+                    reason = dec.adminNotes ?: "Extended by Administrator",
+                    status = dec.status,
+                    grantedMinutes = granted,
+                    adminNotes = dec.adminNotes,
+                    requestedAtEpochMs = dec.respondedAtEpochMs,
+                    respondedAtEpochMs = dec.respondedAtEpochMs,
+                    expiresAtEpochMs = usageStatsHelper.getNextMidnightEpochMs(),
+                    usageSecondsAtRequest = currentMonitoredUsageSeconds,
+                    baselineUsageSecondsAtApproval = baseline,
+                    inviteCode = inviteCode
+                )
+                localDataStorage.saveExtensionRequest(syncedReq)
+                updatesCount++
+                try {
+                    AppBlockerOverlayManager.hideOverlay()
+                } catch (_: Exception) {}
             }
         }
 

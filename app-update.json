@@ -1,8 +1,8 @@
 {
-  "versionName": "1.0.9",
-  "versionCode": 10,
+  "versionName": "2.0.0",
+  "versionCode": 11,
   "apkUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/latest/download/LimitCrosses-debug.apk",
-  "releaseNotes": "New Features in v1.0.9:\n• Added About & Updates section accessible from Welcome, Dashboard, Settings & Admin Console.\n• Added In-App Check for Updates & Direct APK Self-Installer.\n• Added 1-Tap Direct APK Sharing via WhatsApp, Telegram, Quick Share, Bluetooth, Email, or any mode.",
+  "releaseNotes": "Major Release v2.0.0:\n• 6 Switchable App UIs including Nothing OS Glyph Style, Bento Grid, Spatial Horizon, Zen Mandala, Cyber Cockpit HUD, and Swiss 45-Dot Matrix.\n• Stylized 2.5s Launch Animation dynamically synced to your last chosen UI.\n• Interactive Post-Update 'What's New' Feature Demo on first launch.\n• Admin Time Extension upgraded up to 2 hours (120 minutes) for users.\n• In-App Check for Updates & Direct APK Sharing.",
   "releaseUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/latest",
-  "apkSizeBytes": 24140156
+  "apkSizeBytes": 24320384
 }

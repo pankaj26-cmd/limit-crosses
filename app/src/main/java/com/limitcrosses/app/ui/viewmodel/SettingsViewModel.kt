@@ -13,6 +13,8 @@ import kotlinx.coroutines.launch
 data class SettingsUiState(
     val currentLanguage: String = "en",
     val currentThemeMode: String = "SYSTEM",
+    val currentUiStyle: String = "BENTO",
+    val showUiPickerOnLaunch: Boolean = true,
     val isCloudSyncEnabled: Boolean = false,
     val cloudEndpoint: String = "",
     val currentUser: UserAccount? = null,
@@ -31,6 +33,8 @@ class SettingsViewModel(
         SettingsUiState(
             currentLanguage = localDataStorage.getAppLanguage(),
             currentThemeMode = localDataStorage.getAppThemeMode(),
+            currentUiStyle = localDataStorage.getAppUiStyle(),
+            showUiPickerOnLaunch = localDataStorage.shouldShowUiPickerOnLaunch(),
             isCloudSyncEnabled = localDataStorage.isCloudSyncEnabled(),
             cloudEndpoint = localDataStorage.getCloudEndpoint()
         )
@@ -49,11 +53,26 @@ class SettingsViewModel(
                 _uiState.value = _uiState.value.copy(currentThemeMode = theme)
             }
         }
+        viewModelScope.launch {
+            localDataStorage.uiStyleFlow.collect { styleId ->
+                _uiState.value = _uiState.value.copy(currentUiStyle = styleId)
+            }
+        }
     }
 
     fun setThemeMode(mode: String) {
         localDataStorage.setAppThemeMode(mode)
         _uiState.value = _uiState.value.copy(currentThemeMode = mode)
+    }
+
+    fun setUiStyle(styleId: String) {
+        localDataStorage.setAppUiStyle(styleId)
+        _uiState.value = _uiState.value.copy(currentUiStyle = styleId)
+    }
+
+    fun setShowUiPickerOnLaunch(show: Boolean) {
+        localDataStorage.setShowUiPickerOnLaunch(show)
+        _uiState.value = _uiState.value.copy(showUiPickerOnLaunch = show)
     }
 
     fun refreshDeletionStatus() {

@@ -42,6 +42,7 @@ import java.util.Locale
 fun AboutScreen(
     aboutViewModel: AboutViewModel,
     onBack: () -> Unit,
+    onReplayWhatsNewDemo: () -> Unit = {},
     onNavigateToPrivacy: () -> Unit = {}
 ) {
     val updateState by aboutViewModel.updateState.collectAsState()
@@ -656,6 +657,18 @@ fun AboutScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Privacy Policy", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
+                    }
+
+                    OutlinedButton(
+                        onClick = onReplayWhatsNewDemo,
+                        modifier = Modifier.fillMaxWidth().height(40.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, CosmicPrimary.copy(alpha = 0.6f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicPrimary)
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Replay \"What's New\" Feature Demo", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

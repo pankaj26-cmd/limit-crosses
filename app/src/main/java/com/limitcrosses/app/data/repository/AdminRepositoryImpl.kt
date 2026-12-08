@@ -52,6 +52,15 @@ class AdminRepositoryImpl(
         return backendClient.adminReviewExtension(adminId, requestId, newStatus, grantedMinutes, adminNotes)
     }
 
+    override suspend fun grantDirectExtension(
+        adminId: String,
+        targetUserId: String,
+        grantedMinutes: Int,
+        reason: String
+    ): Result<ExtensionRequest> {
+        return backendClient.adminGrantDirectExtension(adminId, targetUserId, grantedMinutes, reason)
+    }
+
     override suspend fun modifyUserLimit(
         adminId: String,
         targetUserId: String,

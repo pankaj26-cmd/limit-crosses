@@ -66,6 +66,12 @@ interface AdminRepository {
         grantedMinutes: Int,
         adminNotes: String?
     ): Result<ExtensionRequest>
+    suspend fun grantDirectExtension(
+        adminId: String,
+        targetUserId: String,
+        grantedMinutes: Int,
+        reason: String
+    ): Result<ExtensionRequest>
     suspend fun modifyUserLimit(adminId: String, targetUserId: String, newMinutes: Int, reason: String): Result<DailyLimitConfig>
     suspend fun listAuditLogs(): Result<List<AuditLogEntry>>
     suspend fun listAllInvites(): Result<List<InviteCode>>

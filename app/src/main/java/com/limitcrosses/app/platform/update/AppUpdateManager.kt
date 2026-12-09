@@ -200,7 +200,7 @@ class AppUpdateManager(private val context: Context) {
      */
     suspend fun downloadAndInstallUpdate(release: AppReleaseInfo): Result<Unit> = withContext(Dispatchers.IO) {
         if (release.apkDownloadUrl.isBlank()) {
-            val errMsg = "No direct APK file attached to v${release.versionName}. Opening GitHub release page instead."
+            val errMsg = "v${release.versionName} APK is still publishing on GitHub Releases. Please wait a couple minutes and retry, or open the release page."
             _updateState.value = UpdateState.Error(errMsg)
             return@withContext Result.failure(IllegalStateException(errMsg))
         }
@@ -333,9 +333,17 @@ class AppUpdateManager(private val context: Context) {
                 @Suppress("DEPRECATION")
                 archiveInfo.versionCode.toLong()
             }
-            if (archiveVerCode in 1 until getCurrentVersionCode().toLong()) {
+            val versionMismatchError = UpdateVersionParser.validateDownloadedArchiveVersion(
+                currentVersionName = getCurrentVersionName(),
+                currentVersionCode = getCurrentVersionCode(),
+                targetVersionName = release.versionName,
+                targetVersionCode = release.versionCode,
+                archiveVersionName = archiveInfo.versionName,
+                archiveVersionCode = archiveVerCode
+            )
+            if (versionMismatchError != null) {
                 targetApk.delete()
-                throw IllegalStateException("Downloaded APK (build $archiveVerCode) is older than installed build ${getCurrentVersionCode()}.")
+                throw IllegalStateException(versionMismatchError)
             }
 
             val installedInfo = try {

@@ -49,18 +49,53 @@ object UpdateVersionParser {
             }
         }
 
-        // Prefer matching tag's real GitHub asset URLs first if primary fails or matches same version
+        // Prefer matching tag's real GitHub asset URLs first if primary fails or matches same version.
+        // Never mix URLs from a different version (e.g., falling back from v2.3.0 to v2.2.2 APK).
         addWithVariantSibling(release.apkDownloadUrl)
         release.alternateApkUrls.forEach(::addWithVariantSibling)
-        tagRelease?.let {
-            addWithVariantSibling(it.apkDownloadUrl)
-            it.alternateApkUrls.forEach(::addWithVariantSibling)
-        }
-        latestRelease?.let {
-            addWithVariantSibling(it.apkDownloadUrl)
-            it.alternateApkUrls.forEach(::addWithVariantSibling)
-        }
+        tagRelease
+            ?.takeIf { compareVersions(it.versionName, release.versionName) == 0 }
+            ?.let {
+                addWithVariantSibling(it.apkDownloadUrl)
+                it.alternateApkUrls.forEach(::addWithVariantSibling)
+            }
+        latestRelease
+            ?.takeIf { compareVersions(it.versionName, release.versionName) == 0 }
+            ?.let {
+                addWithVariantSibling(it.apkDownloadUrl)
+                it.alternateApkUrls.forEach(::addWithVariantSibling)
+            }
         return candidates.toList()
+    }
+
+    /**
+     * Validates that a downloaded APK archive is strictly newer than the currently installed app
+     * and matches at least the requested target release version/build. Returns an error message or null if valid.
+     */
+    fun validateDownloadedArchiveVersion(
+        currentVersionName: String,
+        currentVersionCode: Int,
+        targetVersionName: String,
+        targetVersionCode: Int,
+        archiveVersionName: String?,
+        archiveVersionCode: Long
+    ): String? {
+        val cleanArchiveName = archiveVersionName.orEmpty().trim()
+        val label = if (cleanArchiveName.isNotBlank()) "v$cleanArchiveName (build $archiveVersionCode)" else "build $archiveVersionCode"
+
+        if (archiveVersionCode in 1L..currentVersionCode.toLong()) {
+            return "Downloaded APK $label is not newer than installed v$currentVersionName (build $currentVersionCode)."
+        }
+        if (archiveVersionCode <= 0L && cleanArchiveName.isNotBlank() && compareVersions(cleanArchiveName, currentVersionName) <= 0) {
+            return "Downloaded APK $label is not newer than installed v$currentVersionName."
+        }
+        if (targetVersionCode > 0 && archiveVersionCode in 1L until targetVersionCode.toLong()) {
+            return "Downloaded APK $label is older than target update v$targetVersionName (build $targetVersionCode)."
+        }
+        if (cleanArchiveName.isNotBlank() && compareVersions(cleanArchiveName, targetVersionName) < 0) {
+            return "Downloaded APK $label does not match target update v$targetVersionName."
+        }
+        return null
     }
 
     /**

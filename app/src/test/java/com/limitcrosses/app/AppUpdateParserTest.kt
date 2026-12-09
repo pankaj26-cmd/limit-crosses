@@ -205,4 +205,64 @@ class AppUpdateParserTest {
         assertTrue(candidates.contains("https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.1.1/LimitCrosses-release.apk"))
         assertTrue(candidates.contains("https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.1.1/LimitCrosses-debug.apk"))
     }
+
+    @Test
+    fun testBuildCandidateDownloadUrlsDoesNotFallbackToOlderReleaseVersion() {
+        val targetV230 = AppReleaseInfo(
+            versionName = "2.3.0",
+            versionCode = 17,
+            apkDownloadUrl = "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.3.0/LimitCrosses-release.apk"
+        )
+        val liveV222 = AppReleaseInfo(
+            versionName = "2.2.2",
+            versionCode = 16,
+            apkDownloadUrl = "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.2.2/LimitCrosses-release.apk",
+            alternateApkUrls = listOf("https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.2.2/LimitCrosses-debug.apk")
+        )
+
+        val candidates = UpdateVersionParser.buildCandidateDownloadUrls(
+            release = targetV230,
+            tagRelease = null,
+            latestRelease = liveV222
+        )
+
+        assertFalse(candidates.any { it.contains("v2.2.2") })
+        assertTrue(candidates.all { it.contains("v2.3.0") })
+    }
+
+    @Test
+    fun testValidateDownloadedArchiveVersionPreventsSameOrStaleVersionInstall() {
+        // Same version/build must be rejected (fixes installing v2.2.2 over v2.2.2 labeled as v2.3.0)
+        val sameErr = UpdateVersionParser.validateDownloadedArchiveVersion(
+            currentVersionName = "2.2.2",
+            currentVersionCode = 16,
+            targetVersionName = "2.3.0",
+            targetVersionCode = 17,
+            archiveVersionName = "2.2.2",
+            archiveVersionCode = 16L
+        )
+        assertNotNull(sameErr)
+
+        // Older than requested target even if newer than currently installed
+        val targetMismatchErr = UpdateVersionParser.validateDownloadedArchiveVersion(
+            currentVersionName = "2.2.0",
+            currentVersionCode = 14,
+            targetVersionName = "2.3.1",
+            targetVersionCode = 18,
+            archiveVersionName = "2.3.0",
+            archiveVersionCode = 17L
+        )
+        assertNotNull(targetMismatchErr)
+
+        // Genuine upgrade succeeds
+        val validErr = UpdateVersionParser.validateDownloadedArchiveVersion(
+            currentVersionName = "2.2.2",
+            currentVersionCode = 16,
+            targetVersionName = "2.3.1",
+            targetVersionCode = 18,
+            archiveVersionName = "2.3.1",
+            archiveVersionCode = 18L
+        )
+        assertNull(validErr)
+    }
 }

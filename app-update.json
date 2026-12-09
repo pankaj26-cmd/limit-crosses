@@ -1,8 +1,8 @@
 {
-  "versionName": "2.3.0",
-  "versionCode": 17,
-  "apkUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.3.0/LimitCrosses-release.apk",
-  "releaseNotes": "Release v2.3.0:\n• Emergency 5m SOS Pass (1x/Week cooldown with Admin Audit Log).\n• Weekly Habit Scorecard, 24-Hour Peak Scroll Heatmap, Milestone Badges & Shareable Summary.\n• Anti-Bypass 4-Digit PIN & Biometric Lock for sensitive policy toggles.\n• Real In-App 'Request Admin to Unfreeze' workflow across Lock Screen & Admin Requests tab.\n• Per-App Sub-Caps inside shared pool + Weekend Flex (+15m Sat–Sun).\n• Includes Godzilla vs Kong KO full-screen cinema theme & all 11 UI styles.",
-  "releaseUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/tag/v2.3.0",
+  "versionName": "2.3.1",
+  "versionCode": 18,
+  "apkUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.3.1/LimitCrosses-release.apk",
+  "releaseNotes": "Release v2.3.1:\n• Fixed OTA in-app updater bug that could download the previous live release APK when a new version is still publishing, plus strict APK version/build verification.\n• Emergency 5m SOS Pass (1x/Week cooldown with Admin Audit Log).\n• Weekly Habit Scorecard, 24-Hour Peak Scroll Heatmap, Milestone Badges & Shareable Summary.\n• Anti-Bypass 4-Digit PIN & Biometric Lock for sensitive policy toggles.\n• Real In-App 'Request Admin to Unfreeze' workflow across Lock Screen & Admin Requests tab.\n• Per-App Sub-Caps inside shared pool + Weekend Flex (+15m Sat–Sun).",
+  "releaseUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/tag/v2.3.1",
   "apkSizeBytes": 19759531
 }

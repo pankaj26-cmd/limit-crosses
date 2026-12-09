@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Limit Crosses v2.3.0 — Proposed Enhancements Interactive Preview</title>
+<style>
+  :root {
+    --bg: #080c17;
+    --surface: #111829;
+    --card: #161f36;
+    --border: #273459;
+    --primary: #6366f1;
+    --secondary: #22d3ee;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at top right, #171e38, #060911 70%);
+    color: var(--text);
+    padding: 28px 18px 48px;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  .hero {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px;
+    margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+  }
+  .hero h1 { font-size: 24px; font-weight: 900; letter-spacing: -0.4px; }
+  .hero p { font-size: 13.5px; color: var(--muted); margin-top: 4px; max-width: 720px; }
+  .tag {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase;
+    padding: 5px 12px; border-radius: 999px; background: rgba(34,211,238,0.14);
+    border: 1px solid rgba(34,211,238,0.4); color: var(--secondary);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 18px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.35);
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .num {
+    font-size: 10px; font-weight: 900; color: var(--primary);
+    background: rgba(99,102,241,0.16); border: 1px solid rgba(99,102,241,0.35);
+    padding: 3px 9px; border-radius: 999px;
+  }
+  .card h2 { font-size: 16px; font-weight: 800; line-height: 1.25; }
+  .desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+
+  .demo-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: auto;
+  }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .btn {
+    border: none; border-radius: 10px; padding: 9px 12px; font-size: 12px; font-weight: 800;
+    cursor: pointer; transition: transform .1s ease, opacity .15s ease;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-cyan { background: var(--secondary); color: #05151d; }
+  .btn-success { background: var(--success); color: #041911; }
+  .btn-warn { background: var(--warning); color: #1f1302; }
+  .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+
+  /* 1. Breath Ring */
+  .breath-circle {
+    width: 68px; height: 68px; border-radius: 999px; margin: 4px auto;
+    display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px;
+    border: 3px solid var(--secondary); background: rgba(34,211,238,0.12);
+    transition: transform 0.8s ease-in-out;
+  }
+  .breath-circle.inhale { transform: scale(1.16); border-color: var(--success); }
+
+  /* 3. Heatmap */
+  .heatmap { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .hm-cell {
+    height: 22px; border-radius: 5px; display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 700; color: rgba(255,255,255,0.85);
+  }
+
+  /* 4. Keypad */
+  .pin-dots { display: flex; justify-content: center; gap: 10px; margin: 4px 0; }
+  .pin-dot { width: 12px; height: 12px; border-radius: 999px; border: 1.5px solid var(--secondary); }
+  .pin-dot.filled { background: var(--secondary); }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .key {
+    background: #1b243d; color: #f8fafc; border: 1px solid #2b385e; border-radius: 8px;
+    padding: 7px; font-size: 13px; font-weight: 800; cursor: pointer;
+  }
+  .key:hover { border-color: var(--secondary); }
+
+  .pill-badge {
+    font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 6px;
+    background: rgba(16,185,129,0.16); color: var(--success);
+  }
+  .input {
+    width: 100%; background: #0c1222; border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; padding: 8px 10px; font-size: 12px; outline: none;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>Limit Crosses v2.3.0 — Proposed Enhancements Preview</h1>
+      <p>Interactive sandbox of 6 new features designed to sharpen habit control, close bypass loopholes, and make multi-device Admin/User control effortless. Click through every card below to test!</p>
+    </div>
+    <span class="tag">6 Interactive Concepts</span>
+  </div>
+
+  <div class="grid">
+    <!-- FEATURE 1: MINDFUL 5-SECOND BREATH GATE -->
+    <div class="card">
+      <div class="card-head">
+        <h2>1. Mindful 5s Launch Pause</h2>
+        <span class="num">BEHAVIORAL</span>
+      </div>
+      <p class="desc">Optional gate before Instagram, TikTok, or YouTube opens: takes one 5-second breath &amp; shows remaining budget so impulsive muscle-memory opens stop before draining your quota.</p>
+      <div class="demo-box">
+        <div class="row">
+          <span style="font-size:11px;color:var(--muted);">Points Earned Staying Focused:</span>
+          <strong id="focusPts" style="color:var(--success);">12 pts</strong>
+        </div>
+        <div id="breathRing" class="breath-circle">IG</div>
+        <div id="breathMsg" style="text-align:center;font-size:11.5px;color:var(--muted);">Tap below to simulate opening Instagram</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button id="openIgGateBtn" class="btn btn-primary" onclick="startBreathGate()">Tap Instagram</button>
+          <button id="cancelOpenBtn" class="btn btn-success" onclick="stayFocusedReward()" disabled>Stay Focused (+1)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FEATURE 2: EMERGENCY 5-MIN SOS PASS -->
+    <div class="card">
+      <div class="card-head">
+        <h2>2. Emergency 5m SOS Pass</h2>
+        <span class="num">1x / WEEK</span>
+      </div>
+      <p class="desc">Locked at <code>0m</code> or during Focus Lock (blocked if Admin froze account)? Unlock <strong>5 emergency minutes once every 7 days</strong> after a 5-second cooldown + written reason logged to Admin.</p>
+      <div class="demo-box">
+        <div class="row">
+          <span style="font-size:11px;color:var(--muted);">Weekly SOS Tokens Left:</span>
+          <span id="sosTokenBadge" class="pill-badge">1 / 1 Available</span>
+        </div>
+        <input id="sosReasonInput" class="input" placeholder="Reason (e.g. Replying to urgent family message)" />
+        <button id="sosBtn" class="btn btn-warn" onclick="triggerSosPass()">Activate 5-Min Emergency Pass</button>
+        <div id="sosStatus" style="font-size:11px;color:var(--muted);">Cooldown resets in 7 days • Audited by Admin</div>
+      </div>
+    </div>
+
+    <!-- FEATURE 3: WEEKLY HABIT SCORECARD & HEATMAP -->
+    <div class="card">
+      <div class="card-head">
+        <h2>3. Weekly Scorecard &amp; Heatmap</h2>
+        <span class="num">INSIGHTS</span>
+      </div>
+      <p class="desc">Replace raw tables with hours reclaimed this week, peak scroll-hour heatmap, top trigger app breakdown, focus milestone badges, and one-tap shareable scorecard.</p>
+      <div class="demo-box">
+        <div class="row">
+          <div><div style="font-size:10px;color:var(--muted);">TIME RECLAIMED</div><strong style="font-size:20px;color:var(--success);">+11.4 hrs</strong></div>
+          <div style="text-align:right;"><div style="font-size:10px;color:var(--muted);">BADGE EARNED</div><span class="pill-badge">7-Day Spartan 🏆</span></div>
+        </div>
+        <div style="font-size:10.5px;color:var(--muted);">Peak Scroll Heatmap (Mon–Sun • Darker = Higher Risk)</div>
+        <div id="heatmapGrid" class="heatmap"></div>
+        <div class="row" style="font-size:11px;">
+          <span style="color:var(--danger);">Peak Risk: 9 PM – 11 PM</span>
+          <button class="btn btn-outline" style="padding:5px 10px;font-size:11px;" onclick="randomizeHeatmap()">Cycle Week</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FEATURE 4: ANTI-BYPASS PIN / BIOMETRIC GUARD -->
+    <div class="card">
+      <div class="card-head">
+        <h2>4. Anti-Bypass PIN / Biometric Lock</h2>
+        <span class="num">SECURITY</span>
+      </div>
+      <p class="desc">Require a 4-digit PIN or Fingerprint before anyone can untick opted-in apps (like YouTube), turn off Bedtime Focus Lock, or open Admin Console.</p>
+      <div class="demo-box">
+        <div class="row">
+          <span style="font-size:11.5px;font-weight:700;">Settings Protection:</span>
+          <span id="pinLockState" class="pill-badge" style="background:rgba(239,68,68,0.18);color:#f87171;">🔒 LOCKED (PIN: 1234)</span>
+        </div>
+        <div class="pin-dots">
+          <div class="pin-dot" id="pd0"></div><div class="pin-dot" id="pd1"></div>
+          <div class="pin-dot" id="pd2"></div><div class="pin-dot" id="pd3"></div>
+        </div>
+        <div class="keypad">
+          <button class="key" onclick="pressPin('1')">1</button><button class="key" onclick="pressPin('2')">2</button><button class="key" onclick="pressPin('3')">3</button>
+          <button class="key" onclick="pressPin('4')">4</button><button class="key" onclick="pressPin('5')">5</button><button class="key" onclick="pressPin('6')">6</button>
+          <button class="key" onclick="pressPin('7')">7</button><button class="key" onclick="pressPin('8')">8</button><button class="key" onclick="pressPin('9')">9</button>
+          <button class="key" onclick="clearPin()">CLR</button><button class="key" onclick="pressPin('0')">0</button><button class="key" style="color:var(--secondary);" onclick="unlockWithBio()">👆 BIO</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FEATURE 5: REAL ANDROID IN-APP UNFREEZE REQUEST -->
+    <div class="card">
+      <div class="card-head">
+        <h2>5. Real In-App Unfreeze Request</h2>
+        <span class="num">SYNC UX</span>
+      </div>
+      <p class="desc">Brings the live preview workflow right into the Android app: when frozen, the user taps <strong>Request Unfreeze</strong> on Lock Screen → pushes via Cloud Relay straight into Admin's <strong>Requests</strong> tab!</p>
+      <div class="demo-box">
+        <div class="row">
+          <span style="font-size:11px;color:var(--muted);">User Status:</span>
+          <strong id="realChatState" style="color:var(--danger);font-size:12px;">❄ FROZEN BY ADMIN</strong>
+        </div>
+        <input id="realUnfreezeMsg" class="input" value="Finished work, can you unlock?" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button id="sendAndroidReqBtn" class="btn btn-primary" onclick="sendAndroidReq()">User: Request Unfreeze</button>
+          <button id="adminApproveAndroidBtn" class="btn btn-success" onclick="approveAndroidReq()" disabled>Admin: ✓ Approve</button>
+        </div>
+        <div id="chatLogNote" style="font-size:11px;color:var(--muted);">Tap "User: Request Unfreeze" to push to Admin Console.</div>
+      </div>
+    </div>
+
+    <!-- FEATURE 6: PER-APP SUB-CAPS & WEEKEND FLEX -->
+    <div class="card">
+      <div class="card-head">
+        <h2>6. Per-App Sub-Caps &amp; Weekend Flex</h2>
+        <span class="num">FLEXIBILITY</span>
+      </div>
+      <p class="desc">Cap individual heavy apps inside the combined allowance (e.g., max <code>15m</code> on YouTube/IG inside a <code>45m</code> total pool) plus optional automatic <strong>Weekend Flex (+15m Sat–Sun)</strong>.</p>
+      <div class="demo-box">
+        <div class="row" style="font-size:11.5px;">
+          <span>Instagram Max Share:</span>
+          <strong id="igSubVal" style="color:var(--secondary);">20m / 45m</strong>
+        </div>
+        <input type="range" min="5" max="45" value="20" oninput="updateSubCap('ig', this.value)" style="width:100%;accent-color:var(--secondary);" />
+        <div class="row" style="font-size:11.5px;">
+          <span>YouTube Max Share:</span>
+          <strong id="ytSubVal" style="color:var(--primary);">15m / 45m</strong>
+        </div>
+        <input type="range" min="5" max="45" value="15" oninput="updateSubCap('yt', this.value)" style="width:100%;accent-color:var(--primary);" />
+        <div class="row" style="border-top:1px solid var(--border);padding-top:8px;">
+          <span style="font-size:11.5px;font-weight:700;">Weekend Flex (+15m Sat–Sun)</span>
+          <button id="flexToggleBtn" class="btn btn-outline" style="padding:5px 12px;" onclick="toggleFlex()">OFF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 1. Breath Gate
+  let pts = 12, breathTimer = null;
+  function startBreathGate() {
+    clearInterval(breathTimer);
+    let sec = 5;
+    const ring = document.getElementById('breathRing');
+    const msg = document.getElementById('breathMsg');
+    document.getElementById('openIgGateBtn').disabled = true;
+    document.getElementById('cancelOpenBtn').disabled = false;
+    ring.classList.add('inhale');
+    ring.textContent = `${sec}s`;
+    msg.textContent = 'Take one slow breath… (34m left today)';
+    breathTimer = setInterval(() => {
+      sec--;
+      if (sec <= 0) {
+        clearInterval(breathTimer);
+        ring.classList.remove('inhale');
+        ring.textContent = 'GO';
+        msg.textContent = 'Intentional session opened!';
+        document.getElementById('openIgGateBtn').disabled = false;
+        document.getElementById('cancelOpenBtn').disabled = true;
+      } else {
+        ring.textContent = `${sec}s`;
+        ring.classList.toggle('inhale');
+      }
+    }, 850);
+  }
+  function stayFocusedReward() {
+    clearInterval(breathTimer);
+    pts++;
+    document.getElementById('focusPts').textContent = `${pts} pts`;
+    const ring = document.getElementById('breathRing');
+    ring.classList.remove('inhale');
+    ring.textContent = '+1';
+    document.getElementById('breathMsg').textContent = 'Nice! Urge resisted cleanly.';
+    document.getElementById('openIgGateBtn').disabled = false;
+    document.getElementById('cancelOpenBtn').disabled = true;
+  }
+
+  // 2. SOS Pass
+  let sosLeft = 1;
+  function triggerSosPass() {
+    if (sosLeft <= 0) return;
+    const reason = document.getElementById('sosReasonInput').value.trim() || 'Urgent reply needed';
+    sosLeft = 0;
+    document.getElementById('sosTokenBadge').textContent = '0 / 1 Available';
+    document.getElementById('sosTokenBadge').style.color = '#f59e0b';
+    document.getElementById('sosBtn').disabled = true;
+    document.getElementById('sosBtn').textContent = '5:00 Emergency Pass Active';
+    document.getElementById('sosStatus').textContent = `Logged to Admin: "${reason}" (Next pass in 7d)`;
+  }
+
+  // 3. Heatmap
+  const DAYS = ['M','T','W','T','F','S','S'];
+  function renderHeatmap(levels) {
+    const grid = document.getElementById('heatmapGrid');
+    grid.innerHTML = '';
+    levels.forEach((lvl, i) => {
+      const colors = ['#1e293b', '#1d4ed8', '#7c3aed', '#e11d48'];
+      const el = document.createElement('div');
+      el.className = 'hm-cell';
+      el.style.background = colors[lvl];
+      el.textContent = DAYS[i % 7];
+      grid.appendChild(el);
+    });
+  }
+  function randomizeHeatmap() {
+    const arr = Array.from({length:14}, () => Math.floor(Math.random() * 4));
+    renderHeatmap(arr);
+  }
+  renderHeatmap([1,2,1,3,2,3,3, 0,1,2,3,1,2,3]);
+
+  // 4. PIN Lock
+  let pinBuf = '';
+  function pressPin(d) {
+    if (pinBuf.length >= 4) return;
+    pinBuf += d;
+    updatePinDots();
+    if (pinBuf.length === 4) {
+      const badge = document.getElementById('pinLockState');
+      if (pinBuf === '1234') {
+        badge.textContent = '🔓 UNLOCKED';
+        badge.style.background = 'rgba(16,185,129,0.18)';
+        badge.style.color = '#34d399';
+      } else {
+        badge.textContent = '✕ WRONG PIN (Try 1234)';
+        setTimeout(() => clearPin(), 700);
+      }
+    }
+  }
+  function clearPin() { pinBuf = ''; updatePinDots(); }
+  function updatePinDots() {
+    for (let i=0;i<4;i++) document.getElementById(`pd${i}`).classList.toggle('filled', i < pinBuf.length);
+  }
+  function unlockWithBio() {
+    pinBuf = '1234'; updatePinDots();
+    const badge = document.getElementById('pinLockState');
+    badge.textContent = '🔓 BIOMETRIC UNLOCKED';
+    badge.style.background = 'rgba(16,185,129,0.18)';
+    badge.style.color = '#34d399';
+  }
+
+  // 5. Real In-App Unfreeze Request
+  function sendAndroidReq() {
+    const txt = document.getElementById('realUnfreezeMsg').value.trim() || 'Please unlock';
+    document.getElementById('realChatState').textContent = '⏳ WAITING ON ADMIN';
+    document.getElementById('realChatState').style.color = '#f59e0b';
+    document.getElementById('sendAndroidReqBtn').disabled = true;
+    document.getElementById('adminApproveAndroidBtn').disabled = false;
+    document.getElementById('chatLogNote').textContent = `Relay delivered "${txt}" to Admin Requests tab.`;
+  }
+  function approveAndroidReq() {
+    document.getElementById('realChatState').textContent = '✓ UNLOCKED BY ADMIN';
+    document.getElementById('realChatState').style.color = '#10b981';
+    document.getElementById('adminApproveAndroidBtn').disabled = true;
+    document.getElementById('chatLogNote').textContent = 'Admin tapped Approve → Phone unlocked cleanly!';
+  }
+
+  // 6. Sub-caps + Weekend Flex
+  let flexOn = false;
+  function totalWithFlex() { return flexOn ? 60 : 45; }
+  function updateSubCap(app, val) {
+    document.getElementById(app === 'ig' ? 'igSubVal' : 'ytSubVal').textContent = `${val}m / ${totalWithFlex()}m`;
+  }
+  function toggleFlex() {
+    flexOn = !flexOn;
+    const btn = document.getElementById('flexToggleBtn');
+    btn.textContent = flexOn ? 'ON (+15m)' : 'OFF';
+    btn.className = flexOn ? 'btn btn-success' : 'btn btn-outline';
+    btn.style.padding = '5px 12px';
+    document.getElementById('igSubVal').textContent = document.getElementById('igSubVal').textContent.replace(/\/\s*\d+m/, `/ ${totalWithFlex()}m`);
+    document.getElementById('ytSubVal').textContent = document.getElementById('ytSubVal').textContent.replace(/\/\s*\d+m/, `/ ${totalWithFlex()}m`);
+  }
+</script>
+</body>
+</html>

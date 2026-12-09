@@ -10,11 +10,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,6 +36,8 @@ fun UsageDetailsScreen(
     val report by viewModel.currentReport.collectAsState()
     val history by viewModel.historyItems.collectAsState()
     val diagnostics by viewModel.diagnostics.collectAsState()
+    val scorecard by viewModel.scorecard.collectAsState()
+    val context = LocalContext.current
 
     Scaffold(
         containerColor = CosmicBackground,
@@ -138,6 +143,94 @@ fun UsageDetailsScreen(
                         fontWeight = FontWeight.Black,
                         color = if (streakDays > 0) CosmicSuccess else CosmicTextMuted
                     )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Weekly Habit Scorecard & Peak-Hour Heatmap (Feature 3)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = CosmicCard,
+                border = BorderStroke(1.dp, CosmicSecondary.copy(alpha = 0.45f))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("Weekly Habit Scorecard", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = CosmicTextPrimary)
+                            Text("Badge: ${scorecard.milestoneBadge}", style = MaterialTheme.typography.labelSmall, color = CosmicSecondary, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val shareText = "Limit Crosses Weekly Scorecard:\n• Reclaimed: +${scorecard.hoursReclaimed} hrs saved\n• Discipline Streak: ${streakDays}d (${scorecard.milestoneBadge})\n• Top Trigger: ${scorecard.topAppName} (${scorecard.topAppPercent}%)\n• Peak Window: ${scorecard.peakRiskHourLabel}"
+                                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                                }
+                                context.startActivity(android.content.Intent.createChooser(intent, "Share Weekly Scorecard"))
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, CosmicSecondary),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, tint = CosmicSecondary, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Share", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CosmicSecondary)
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text("HOURS RECLAIMED", fontSize = 10.sp, color = CosmicTextMuted)
+                            Text("+${scorecard.hoursReclaimed}h", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = CosmicSuccess)
+                        }
+                        Column {
+                            Text("TOP APP", fontSize = 10.sp, color = CosmicTextMuted)
+                            Text("${scorecard.topAppName} (${scorecard.topAppPercent}%)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CosmicTextPrimary)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("PEAK RISK", fontSize = 10.sp, color = CosmicTextMuted)
+                            Text(scorecard.peakRiskHourLabel, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = CosmicDanger)
+                        }
+                    }
+
+                    Text("Today's 24-Hour Usage Heatmap (Light -> Heavy):", style = MaterialTheme.typography.labelSmall, color = CosmicTextSecondary)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(0..11, 12..23).forEach { range ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                range.forEach { hour ->
+                                    val lvl = scorecard.hourlyBuckets.getOrElse(hour) { 0 }
+                                    val cellColor = when (lvl) {
+                                        0 -> CosmicSurface
+                                        1 -> CosmicPrimary.copy(alpha = 0.45f)
+                                        2 -> CosmicSecondary.copy(alpha = 0.78f)
+                                        else -> CosmicDanger
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(18.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(cellColor),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("${hour}", fontSize = 8.sp, color = Color.White.copy(alpha = 0.85f))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

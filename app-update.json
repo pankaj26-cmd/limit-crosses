@@ -1,8 +1,8 @@
 {
-  "versionName": "2.2.2",
-  "versionCode": 16,
-  "apkUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.2.2/LimitCrosses-release.apk",
-  "releaseNotes": "Release v2.2.2:\n• New Photorealistic Theme #11: Godzilla vs Kong KO — full-screen Godzilla slap storm backdrop, 2.5s slap-to-knockout launch cinema, and full-screen sleeping Kong blackout lock screen.\n• Updated Lock Screen & Overlay messaging when paused by Admin or Focus Schedule.\n• Interactive Dual-Device Admin/User simulator preview with live Change Limit slider and Request Unfreeze flow.\n• Includes redundant cross-device Freeze sync (ntfy.envs.net + ntfy.sh), battery optimizations, and 11 UI themes.",
-  "releaseUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/tag/v2.2.2",
-  "apkSizeBytes": 19710343
+  "versionName": "2.3.0",
+  "versionCode": 17,
+  "apkUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/download/v2.3.0/LimitCrosses-release.apk",
+  "releaseNotes": "Release v2.3.0:\n• Emergency 5m SOS Pass (1x/Week cooldown with Admin Audit Log).\n• Weekly Habit Scorecard, 24-Hour Peak Scroll Heatmap, Milestone Badges & Shareable Summary.\n• Anti-Bypass 4-Digit PIN & Biometric Lock for sensitive policy toggles.\n• Real In-App 'Request Admin to Unfreeze' workflow across Lock Screen & Admin Requests tab.\n• Per-App Sub-Caps inside shared pool + Weekend Flex (+15m Sat–Sun).\n• Includes Godzilla vs Kong KO full-screen cinema theme & all 11 UI styles.",
+  "releaseUrl": "https://github.com/pankaj26-cmd/limit-crosses/releases/tag/v2.3.0",
+  "apkSizeBytes": 19759531
 }

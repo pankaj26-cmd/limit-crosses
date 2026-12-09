@@ -36,6 +36,15 @@ class DashboardViewModel(
     private val _pendingRequestMinutes = MutableStateFlow<Int?>(null)
     val pendingRequestMinutes = _pendingRequestMinutes.asStateFlow()
 
+    private val _canUseSosPass = MutableStateFlow(false)
+    val canUseSosPass = _canUseSosPass.asStateFlow()
+
+    private val _sosCooldownDays = MutableStateFlow(0)
+    val sosCooldownDays = _sosCooldownDays.asStateFlow()
+
+    private val _pendingUnfreezeReason = MutableStateFlow<String?>(null)
+    val pendingUnfreezeReason = _pendingUnfreezeReason.asStateFlow()
+
     private val isDashboardVisible = MutableStateFlow(true)
 
     fun setDashboardVisible(visible: Boolean) {
@@ -153,6 +162,44 @@ class DashboardViewModel(
 
         val pending = allRequests.firstOrNull { it.status == ExtensionStatus.PENDING }
         _pendingRequestMinutes.value = pending?.requestedMinutes
+
+        _canUseSosPass.value = usageRepository.canActivateSosPassNow()
+        _sosCooldownDays.value = usageRepository.nextSosPassDaysRemaining()
+
+        val pendingUnfreeze = localDataStorage.getAllUnfreezeRequests()
+            .firstOrNull { it.userId == currentUserId && it.status == ExtensionStatus.PENDING }
+        _pendingUnfreezeReason.value = pendingUnfreeze?.reason
+    }
+
+    fun activateEmergencySosPass(reason: String, onResult: (Boolean, String) -> Unit) {
+        viewModelScope.launch {
+            val res = usageRepository.activateEmergencySosPass(reason)
+            res.onSuccess {
+                checkExtensions()
+                usageRepository.refreshUsage()
+                onResult(true, "5-minute Emergency SOS Pass unlocked!")
+            }.onFailure { ex ->
+                onResult(false, ex.message ?: "Emergency pass unavailable.")
+            }
+        }
+    }
+
+    fun submitUnfreezeRequest(reason: String, onResult: (Boolean, String) -> Unit) {
+        viewModelScope.launch {
+            val uid = localDataStorage.getCurrentUserId()
+            if (uid == null) {
+                onResult(false, "Sign in required to send an unfreeze request.")
+                return@launch
+            }
+            val res = backendClient?.submitUnfreezeRequest(uid, reason)
+                ?: Result.failure(IllegalStateException("Relay client unavailable."))
+            res.onSuccess { req ->
+                _pendingUnfreezeReason.value = req.reason
+                onResult(true, "Unfreeze request sent to your Administrator!")
+            }.onFailure { ex ->
+                onResult(false, ex.message ?: "Failed to send unfreeze request.")
+            }
+        }
     }
 
     fun simulateLimitExhaustion(exhausted: Boolean) {

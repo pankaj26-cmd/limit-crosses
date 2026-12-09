@@ -225,12 +225,18 @@ class AppMonitorBlockerService : Service() {
                             }
                         }
 
-                        // 2. Hard interception if limit exhausted, frozen by Admin, or Focus/Bedtime Lock active
-                        if (report.isLimitReached) {
+                        // 2. Hard interception if limit exhausted, frozen by Admin, Focus Lock, or app sub-cap breached
+                        val isSubCapBreached = !report.isSosPassActive && report.breachedSubCapPackages.contains(foregroundPkg)
+                        if (report.isLimitReached || isSubCapBreached) {
+                            val reason = if (report.isLimitReached) {
+                                report.blockReason
+                            } else {
+                                "$appName daily sub-cap reached"
+                            }
                             val blockNow = System.currentTimeMillis()
                             if (blockNow - lastInterceptionEpochMs > 2500L) {
                                 lastInterceptionEpochMs = blockNow
-                                interceptSocialApp(foregroundPkg!!, appName, report.blockReason)
+                                interceptSocialApp(foregroundPkg!!, appName, reason)
                             }
                         }
                     }

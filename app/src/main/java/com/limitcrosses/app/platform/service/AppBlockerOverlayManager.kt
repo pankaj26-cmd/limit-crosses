@@ -235,9 +235,12 @@ object AppBlockerOverlayManager {
         }
         card.addView(desc)
 
-        // Button: Solve Puzzles & Request Extra Time
+        // Button: Request Unfreeze / Solve Puzzles / SOS Pass
         val btnPuzzles = Button(context).apply {
-            text = "Solve 5 Puzzles for Extra Time"
+            text = when {
+                isFrozen -> "Request Admin to Unfreeze"
+                else -> "Open Puzzles / Emergency Pass"
+            }
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)

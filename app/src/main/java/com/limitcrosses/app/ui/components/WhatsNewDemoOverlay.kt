@@ -43,24 +43,24 @@ fun WhatsNewDemoScreen(
     val slides = remember {
         listOf(
             DemoFeatureSlide(
-                badge = "DISCIPLINE ANALYTICS • 1 OF 6",
-                title = "Real 7-Day History & Discipline Streaks",
-                description = "Track genuine 7-day social usage pulled straight from Android UsageStats + persisted daily snapshots, with a live Discipline Streak counter for consecutive under-cap days.",
-                howItWorks = "Open Detailed Usage Telemetry anytime to view your 7-day bar chart and streak count.",
+                badge = "WEEKLY SCORECARD & SOS • 1 OF 6",
+                title = "Habit Scorecard, Heatmap & 5m SOS Pass",
+                description = "View hours reclaimed weekly, your 24-hour peak-risk scroll heatmap, milestone badges, and a 1x/week Emergency 5-Min SOS Pass with Admin audit logging.",
+                howItWorks = "Open Detailed Usage Telemetry anytime to check or share your Weekly Scorecard.",
                 icon = Icons.Default.LocalFireDepartment
             ),
             DemoFeatureSlide(
-                badge = "SMART LOCKOUTS • 2 OF 6",
-                title = "Bedtime Blackout & Admin Freeze Now",
-                description = "Auto-lock distracting apps during scheduled sleep/study hours in Settings, while Admins can trigger an instant remote 'Freeze Now' override whenever accountability is needed.",
-                howItWorks = "Choose Sleep (10:30 PM–6:30 AM), Study, or Detox presets directly inside Settings.",
+                badge = "ANTI-BYPASS & UNFREEZE • 2 OF 6",
+                title = "Security PIN/Fingerprint & In-App Unfreeze Request",
+                description = "Lock optional app toggles, Bedtime Lock, and Sub-Caps behind a 4-digit PIN or Fingerprint, plus send live Unfreeze Requests from the Frozen screen straight to Admin.",
+                howItWorks = "Enable Security PIN inside Settings, or tap Request Unfreeze when paused by Admin.",
                 icon = Icons.Default.Bedtime
             ),
             DemoFeatureSlide(
-                badge = "OPT-IN CONTROL • 3 OF 6",
-                title = "Expandable Extra Apps With Your Opt-In",
-                description = "Facebook, Instagram & Snapchat stay strictly protected, while YouTube, X (Twitter), Reddit, Threads, TikTok & Chrome give YOU an individual toggle to restrict or leave free.",
-                howItWorks = "Flip any optional extra app ON or OFF anytime inside Settings -> Monitored Apps Pool.",
+                badge = "OPT-IN, SUB-CAPS & FLEX • 3 OF 6",
+                title = "Per-App Sub-Caps, Opt-In Pool & Weekend Flex",
+                description = "Core FB/IG/Snap stay guarded while YouTube, X, Reddit, Threads, TikTok & Chrome require your opt-in. Set per-app max ceilings inside your shared pool + Sat–Sun Weekend Flex (+15m).",
+                howItWorks = "Flip extra apps ON/OFF or adjust per-app ceilings & Weekend Flex in Settings.",
                 icon = Icons.Default.Tune
             ),
             DemoFeatureSlide(

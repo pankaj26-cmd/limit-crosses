@@ -70,6 +70,19 @@ class AdminRepositoryImpl(
         return backendClient.adminSetUserFreeze(adminId, targetUserId, freeze, reason)
     }
 
+    override suspend fun listPendingUnfreezeRequests(): Result<List<UnfreezeRequest>> {
+        return backendClient.listPendingUnfreezeRequests()
+    }
+
+    override suspend fun reviewUnfreezeRequest(
+        adminId: String,
+        requestId: String,
+        approve: Boolean,
+        notes: String?
+    ): Result<UnfreezeRequest> {
+        return backendClient.adminReviewUnfreezeRequest(adminId, requestId, approve, notes)
+    }
+
     override suspend fun modifyUserLimit(
         adminId: String,
         targetUserId: String,

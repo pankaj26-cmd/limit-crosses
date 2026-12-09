@@ -5,6 +5,7 @@ import com.limitcrosses.app.core.model.DeletionRequestStatus
 import com.limitcrosses.app.core.model.ExtensionRequest
 import com.limitcrosses.app.core.model.ExtensionStatus
 import com.limitcrosses.app.core.model.RemoteFreezeState
+import com.limitcrosses.app.core.model.UnfreezeRequest
 import com.limitcrosses.app.core.model.UserAccount
 import com.limitcrosses.app.core.security.SecurityManager
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +47,8 @@ data class InviteTopicEvents(
     val deletionRequests: List<AccountDeletionRequest> = emptyList(),
     val deletionDecisions: List<RemoteDeletionDecision> = emptyList(),
     val usageTelemetries: List<RemoteUsageTelemetry> = emptyList(),
-    val freezeUpdates: List<RemoteFreezeState> = emptyList()
+    val freezeUpdates: List<RemoteFreezeState> = emptyList(),
+    val unfreezeRequests: List<UnfreezeRequest> = emptyList()
 )
 
 data class RemoteExtensionDecision(
@@ -330,6 +332,24 @@ object CloudSyncRelayHelper {
         postEvent(topic, payload.toString(), broadcastAll = true)
     }
 
+    suspend fun publishUnfreezeRequest(
+        inviteCode: String,
+        request: UnfreezeRequest
+    ): Boolean = withContext(Dispatchers.IO) {
+        val topic = getTopicForInvite(inviteCode)
+        val payload = JSONObject().apply {
+            put("type", "UNFREEZE_REQUEST")
+            put("id", request.id)
+            put("userId", request.userId)
+            put("userEmail", request.userEmail)
+            put("userName", request.userName)
+            put("reason", request.reason)
+            put("status", request.status.name)
+            put("requestedAtEpochMs", request.requestedAtEpochMs)
+        }
+        postEvent(topic, payload.toString(), broadcastAll = true)
+    }
+
     suspend fun publishLimitUpdate(
         inviteCode: String,
         userId: String,
@@ -477,6 +497,7 @@ object CloudSyncRelayHelper {
         val delDecs = mutableListOf<RemoteDeletionDecision>()
         val telemetries = mutableMapOf<String, RemoteUsageTelemetry>()
         val freezeUpdates = mutableMapOf<String, RemoteFreezeState>()
+        val unfreezeRequests = mutableMapOf<String, UnfreezeRequest>()
 
         for (msg in rawList) {
             when (msg.optString("type")) {
@@ -603,6 +624,21 @@ object CloudSyncRelayHelper {
                         }
                     } catch (_: Exception) {}
                 }
+                "UNFREEZE_REQUEST" -> {
+                    try {
+                        val req = UnfreezeRequest(
+                            id = msg.getString("id"),
+                            userId = msg.getString("userId"),
+                            userEmail = msg.optString("userEmail", ""),
+                            userName = msg.optString("userName", "User"),
+                            reason = msg.optString("reason", ""),
+                            inviteCode = inviteCode,
+                            status = ExtensionStatus.valueOf(msg.optString("status", ExtensionStatus.PENDING.name)),
+                            requestedAtEpochMs = msg.optLong("requestedAtEpochMs", System.currentTimeMillis())
+                        )
+                        unfreezeRequests[req.id] = req
+                    } catch (_: Exception) {}
+                }
             }
         }
 
@@ -614,7 +650,8 @@ object CloudSyncRelayHelper {
             deletionRequests = delReqs,
             deletionDecisions = delDecs,
             usageTelemetries = telemetries.values.toList(),
-            freezeUpdates = freezeUpdates.values.toList()
+            freezeUpdates = freezeUpdates.values.toList(),
+            unfreezeRequests = unfreezeRequests.values.toList()
         )
     }
 

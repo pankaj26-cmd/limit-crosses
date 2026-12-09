@@ -734,6 +734,19 @@ class LocalMockBackendEngine(
                     }
                 }
             }
+
+            // 5. Discover Unfreeze Requests sent by frozen remote users
+            for (uReq in events.unfreezeRequests) {
+                val existingLocal = localDataStorage.getAllUnfreezeRequests().find { it.id == uReq.id }
+                if (existingLocal == null) {
+                    val matchedUser = localDataStorage.getUserById(uReq.userId)
+                        ?: uReq.userEmail.takeIf { it.isNotBlank() }?.let { localDataStorage.getUserByEmail(it) }
+                    localDataStorage.saveUnfreezeRequest(
+                        if (matchedUser != null) uReq.copy(userId = matchedUser.id, userEmail = matchedUser.email) else uReq
+                    )
+                    syncedCount++
+                }
+            }
         }
         Result.success(syncedCount)
     }
@@ -1131,6 +1144,106 @@ class LocalMockBackendEngine(
     override suspend fun resetPassword(email: String): Result<Unit> = withContext(Dispatchers.IO) {
         // Simulates dispatching recovery token / email without leaking account existence
         Result.success(Unit)
+    }
+
+    override suspend fun submitUnfreezeRequest(userId: String, reason: String): Result<UnfreezeRequest> = withContext(Dispatchers.IO) {
+        val user = localDataStorage.getUserById(userId)
+            ?: return@withContext Result.failure(IllegalArgumentException("User session not found."))
+        val cleanReason = reason.trim().ifBlank { "Requesting temporary unfreeze from Admin" }
+        val req = UnfreezeRequest(
+            id = "ufr-" + SecurityManager.generateUuid().take(8),
+            userId = user.id,
+            userEmail = user.email,
+            userName = user.fullName,
+            reason = cleanReason,
+            inviteCode = user.registeredViaInviteCode,
+            status = ExtensionStatus.PENDING,
+            requestedAtEpochMs = System.currentTimeMillis()
+        )
+        localDataStorage.saveUnfreezeRequest(req)
+
+        val inviteCode = user.registeredViaInviteCode
+        if (!inviteCode.isNullOrBlank()) {
+            val published = try {
+                CloudSyncRelayHelper.publishUnfreezeRequest(inviteCode, req)
+            } catch (_: Exception) {
+                false
+            }
+            if (!published) {
+                return@withContext Result.failure(IllegalStateException("Unable to send unfreeze request over Cloud Relay. Check internet and retry."))
+            }
+        }
+
+        localDataStorage.appendAuditLog(
+            AuditLogEntry(
+                id = SecurityManager.generateUuid(),
+                actorId = user.id,
+                actorRole = UserRole.USER,
+                actionType = AuditActionType.UNFREEZE_REQUESTED,
+                description = "${user.fullName} requested Admin unfreeze: '$cleanReason'",
+                timestampEpochMs = req.requestedAtEpochMs
+            )
+        )
+        Result.success(req)
+    }
+
+    override suspend fun listPendingUnfreezeRequests(): Result<List<UnfreezeRequest>> = withContext(Dispatchers.IO) {
+        val pending = localDataStorage.getAllUnfreezeRequests()
+            .filter { it.status == ExtensionStatus.PENDING }
+            .sortedByDescending { it.requestedAtEpochMs }
+        Result.success(pending)
+    }
+
+    override suspend fun adminReviewUnfreezeRequest(
+        adminId: String,
+        requestId: String,
+        approve: Boolean,
+        notes: String?
+    ): Result<UnfreezeRequest> = withContext(Dispatchers.IO) {
+        val admin = localDataStorage.getUserById(adminId)
+        if (admin?.role != UserRole.ADMIN) {
+            return@withContext Result.failure(SecurityException("Unauthorized: Admin privilege required."))
+        }
+        val existing = localDataStorage.getAllUnfreezeRequests().find { it.id == requestId }
+            ?: return@withContext Result.failure(IllegalArgumentException("Unfreeze request not found."))
+
+        if (approve) {
+            val targetUser = localDataStorage.getUserById(existing.userId)
+                ?: existing.userEmail.takeIf { it.isNotBlank() }?.let { localDataStorage.getUserByEmail(it) }
+            if (targetUser != null) {
+                val unfreezeRes = adminSetUserFreeze(
+                    adminId = adminId,
+                    targetUserId = targetUser.id,
+                    freeze = false,
+                    reason = notes?.takeIf { it.isNotBlank() } ?: "Unfreeze request approved"
+                )
+                if (unfreezeRes.isFailure) {
+                    return@withContext Result.failure(unfreezeRes.exceptionOrNull() ?: IllegalStateException("Failed to sync unfreeze."))
+                }
+            }
+        }
+
+        val updated = existing.copy(
+            status = if (approve) ExtensionStatus.APPROVED else ExtensionStatus.DENIED,
+            respondedAtEpochMs = System.currentTimeMillis(),
+            adminNotes = notes
+        )
+        localDataStorage.saveUnfreezeRequest(updated)
+        localDataStorage.appendAuditLog(
+            AuditLogEntry(
+                id = SecurityManager.generateUuid(),
+                actorId = adminId,
+                actorRole = UserRole.ADMIN,
+                actionType = AuditActionType.UNFREEZE_DECIDED,
+                description = if (approve) {
+                    "Admin approved unfreeze request from ${existing.userName}."
+                } else {
+                    "Admin kept ${existing.userName}'s apps frozen."
+                },
+                timestampEpochMs = System.currentTimeMillis()
+            )
+        )
+        Result.success(updated)
     }
 }
 

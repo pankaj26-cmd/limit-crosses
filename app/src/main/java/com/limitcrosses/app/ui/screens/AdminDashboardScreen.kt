@@ -735,7 +735,65 @@ fun AdminDashboardScreen(
                         }
 
                         2 -> {
-                            // --- TAB 2: REQUESTS & DELETIONS (Requirements 1, 2, 3, 4) ---
+                            // --- TAB 2: REQUESTS & DELETIONS (Requirements 1, 2, 3, 4 + Unfreeze Requests) ---
+                            // Section 0: Pending Unfreeze Requests
+                            Text(text = "Pending Unfreeze Requests", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = CosmicWarning)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            if (uiState.pendingUnfreezeRequests.isEmpty()) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = CosmicSurface
+                                ) {
+                                    Text(
+                                        text = "No pending unfreeze requests.",
+                                        color = CosmicTextMuted,
+                                        modifier = Modifier.padding(14.dp),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            } else {
+                                uiState.pendingUnfreezeRequests.forEach { uReq ->
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = CosmicCard,
+                                        border = BorderStroke(1.dp, CosmicWarning)
+                                    ) {
+                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text(uReq.userName, fontWeight = FontWeight.Bold, color = CosmicTextPrimary, fontSize = 15.sp)
+                                                Surface(shape = RoundedCornerShape(6.dp), color = CosmicDanger.copy(alpha = 0.2f)) {
+                                                    Text("FROZEN", color = CosmicDanger, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                                                }
+                                            }
+                                            Text("Reason: ${uReq.reason}", style = MaterialTheme.typography.bodySmall, color = CosmicTextSecondary)
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Button(
+                                                    onClick = { viewModel.reviewUnfreezeRequest(uReq.id, approve = true) },
+                                                    colors = ButtonDefaults.buttonColors(containerColor = CosmicSuccess),
+                                                    modifier = Modifier.weight(1f).height(38.dp),
+                                                    shape = RoundedCornerShape(8.dp)
+                                                ) {
+                                                    Text("Approve & Unfreeze", color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                                                }
+                                                OutlinedButton(
+                                                    onClick = { viewModel.reviewUnfreezeRequest(uReq.id, approve = false) },
+                                                    border = BorderStroke(1.dp, CosmicDanger),
+                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicDanger),
+                                                    modifier = Modifier.weight(1f).height(38.dp),
+                                                    shape = RoundedCornerShape(8.dp)
+                                                ) {
+                                                    Text("Keep Frozen", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(20.dp))
+
                             // Section 1: Pending Extension Requests
                             Text(text = "Pending Extension Requests", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = CosmicTextPrimary)
                             Spacer(modifier = Modifier.height(10.dp))

@@ -28,6 +28,7 @@ import com.limitcrosses.app.core.model.UserRole
 import com.limitcrosses.app.data.remote.CloudSyncRelayHelper
 import com.limitcrosses.app.platform.update.UpdateState
 import com.limitcrosses.app.ui.components.DeviceSetupGuideDialog
+import com.limitcrosses.app.ui.components.PinChallengeDialog
 import com.limitcrosses.app.ui.components.ScannableQrCodeCard
 import com.limitcrosses.app.ui.theme.*
 import com.limitcrosses.app.ui.viewmodel.AboutViewModel
@@ -52,6 +53,17 @@ fun SettingsScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     var showDeviceGuideDialog by remember { mutableStateOf(false) }
     var showRegistrationQrDialog by remember { mutableStateOf(false) }
+    var showSetPinDialog by remember { mutableStateOf(false) }
+    var newPinInput by remember { mutableStateOf("") }
+    var pendingProtectedAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    fun runWithPinGuard(action: () -> Unit) {
+        if (uiState.isPinLockEnabled) {
+            pendingProtectedAction = action
+        } else {
+            action()
+        }
+    }
 
     Scaffold(
         containerColor = CosmicBackground,
@@ -442,7 +454,11 @@ fun SettingsScreen(
                             Switch(
                                 checked = isRestricted,
                                 onCheckedChange = { checked ->
-                                    settingsViewModel.setOptionalPackageRestricted(optApp.packageName, checked)
+                                    if (!checked && uiState.isPinLockEnabled) {
+                                        runWithPinGuard { settingsViewModel.setOptionalPackageRestricted(optApp.packageName, false) }
+                                    } else {
+                                        settingsViewModel.setOptionalPackageRestricted(optApp.packageName, checked)
+                                    }
                                 }
                             )
                         }
@@ -496,7 +512,11 @@ fun SettingsScreen(
                         Switch(
                             checked = schedule.enabled,
                             onCheckedChange = { enabled ->
-                                settingsViewModel.updateFocusSchedule(schedule.copy(enabled = enabled))
+                                if (!enabled && uiState.isPinLockEnabled) {
+                                    runWithPinGuard { settingsViewModel.updateFocusSchedule(schedule.copy(enabled = false)) }
+                                } else {
+                                    settingsViewModel.updateFocusSchedule(schedule.copy(enabled = enabled))
+                                }
                             }
                         )
                     }
@@ -539,6 +559,135 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier.weight(1f)
                             )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Per-App Sub-Caps & Weekend Flex (Feature 6)
+            Text(
+                text = "Per-App Sub-Caps & Weekend Flex",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = CosmicTextPrimary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = CosmicCard,
+                border = BorderStroke(1.dp, CosmicCardBorder)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Weekend Flex (+15m Sat–Sun)", fontWeight = FontWeight.Bold, color = CosmicTextPrimary, fontSize = 14.sp)
+                            Text("Adds +15 bonus minutes automatically on Saturdays and Sundays.", style = MaterialTheme.typography.labelSmall, color = CosmicTextSecondary)
+                        }
+                        Switch(
+                            checked = uiState.subCapFlex.weekendFlexEnabled,
+                            onCheckedChange = { enabled ->
+                                runWithPinGuard { settingsViewModel.setWeekendFlexEnabled(enabled, 15) }
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(color = CosmicCardBorder)
+
+                    Text("Max Minutes Per App (Inside Daily Cap):", style = MaterialTheme.typography.labelSmall, color = CosmicSecondary, fontWeight = FontWeight.Bold)
+                    val activeApps = remember(uiState.optedInOptionalApps) {
+                        MonitoredAppCatalog.buildActivePackageMap(uiState.optedInOptionalApps)
+                    }
+                    activeApps.forEach { (pkg, meta) ->
+                        val currentSub = uiState.subCapFlex.perAppMaxMinutes[pkg] ?: 0
+                        Column {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(meta.first, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CosmicTextPrimary)
+                                Text(if (currentSub > 0) "Max ${currentSub}m" else "Shared Pool", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (currentSub > 0) CosmicSecondary else CosmicTextMuted)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(0, 10, 15, 20, 30).forEach { capMin ->
+                                    val selected = currentSub == capMin
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            runWithPinGuard { settingsViewModel.setPerAppSubCap(pkg, capMin) }
+                                        },
+                                        label = {
+                                            Text(if (capMin == 0) "Pool" else "${capMin}m", fontSize = 10.sp)
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Anti-Bypass Security PIN & Biometric Lock (Feature 4)
+            Text(
+                text = "Anti-Bypass PIN & Biometric Lock",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = CosmicTextPrimary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = CosmicCard,
+                border = BorderStroke(1.dp, if (uiState.isPinLockEnabled) CosmicPrimary.copy(alpha = 0.6f) else CosmicCardBorder)
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = if (uiState.isPinLockEnabled) "Security Lock Enabled" else "Protect Policy Toggles",
+                            fontWeight = FontWeight.Bold,
+                            color = CosmicTextPrimary,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            text = if (uiState.isPinLockEnabled) "Requires 4-digit PIN or Fingerprint before loosening limits or apps." else "Set a 4-digit PIN to stop impulsive bypassing in Settings.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CosmicTextSecondary
+                        )
+                    }
+                    if (uiState.isPinLockEnabled) {
+                        OutlinedButton(
+                            onClick = {
+                                runWithPinGuard { settingsViewModel.disablePinLock() }
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, CosmicDanger),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicDanger)
+                        ) {
+                            Text("Disable", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                newPinInput = ""
+                                showSetPinDialog = true
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CosmicPrimary)
+                        ) {
+                            Text("Set PIN", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 }
@@ -1007,6 +1156,61 @@ fun SettingsScreen(
                 ) {
                     Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
                 }
+            }
+        )
+    }
+
+    if (showSetPinDialog) {
+        var useBio by remember { mutableStateOf(true) }
+        AlertDialog(
+            onDismissRequest = { showSetPinDialog = false },
+            containerColor = CosmicCard,
+            shape = RoundedCornerShape(18.dp),
+            title = { Text("Create 4-Digit Security PIN", color = CosmicTextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("This PIN protects optional app opt-outs, Bedtime Lock, and Sub-Caps.", style = MaterialTheme.typography.bodySmall, color = CosmicTextSecondary)
+                    OutlinedTextField(
+                        value = newPinInput,
+                        onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) newPinInput = it },
+                        label = { Text("Enter 4-6 digits") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Allow Fingerprint Unlock", color = CosmicTextPrimary, fontSize = 13.sp)
+                        Switch(checked = useBio, onCheckedChange = { useBio = it })
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (settingsViewModel.enablePinLock(newPinInput, useBio)) {
+                            showSetPinDialog = false
+                        }
+                    },
+                    enabled = newPinInput.length >= 4,
+                    colors = ButtonDefaults.buttonColors(containerColor = CosmicPrimary)
+                ) {
+                    Text("Save PIN", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSetPinDialog = false }) { Text("Cancel", color = CosmicTextSecondary) }
+            }
+        )
+    }
+
+    val gatedAction = pendingProtectedAction
+    if (gatedAction != null) {
+        PinChallengeDialog(
+            biometricEnabled = uiState.isBiometricUnlockEnabled,
+            onVerifyPin = { pin -> settingsViewModel.verifyPin(pin) },
+            onDismiss = { pendingProtectedAction = null },
+            onUnlocked = {
+                pendingProtectedAction = null
+                gatedAction()
             }
         )
     }

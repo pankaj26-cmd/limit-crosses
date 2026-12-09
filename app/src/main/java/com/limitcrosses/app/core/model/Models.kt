@@ -73,7 +73,24 @@ data class CombinedUsageReport(
     val streakDays: Int = 0,
     val isFrozenByAdmin: Boolean = false,
     val isFocusScheduleActive: Boolean = false,
-    val blockReason: String? = null
+    val blockReason: String? = null,
+    val breachedSubCapPackages: Set<String> = emptySet(),
+    val isSosPassActive: Boolean = false,
+    val sosPassExpiresAtEpochMs: Long = 0L,
+    val weekendFlexAppliedMinutes: Int = 0
+)
+
+data class UnfreezeRequest(
+    val id: String,
+    val userId: String,
+    val userEmail: String,
+    val userName: String,
+    val reason: String,
+    val inviteCode: String? = null,
+    val status: ExtensionStatus = ExtensionStatus.PENDING,
+    val requestedAtEpochMs: Long,
+    val respondedAtEpochMs: Long? = null,
+    val adminNotes: String? = null
 )
 
 enum class ExtensionStatus {
@@ -119,7 +136,12 @@ enum class AuditActionType {
     FOCUS_SCHEDULE_CHANGED,
     USER_FROZEN_BY_ADMIN,
     USER_UNFROZEN_BY_ADMIN,
-    OPTIONAL_APP_TOGGLED
+    OPTIONAL_APP_TOGGLED,
+    SOS_PASS_ACTIVATED,
+    UNFREEZE_REQUESTED,
+    UNFREEZE_DECIDED,
+    SUB_CAP_POLICY_CHANGED,
+    PIN_LOCK_CHANGED
 }
 
 enum class DeletionRequestStatus {

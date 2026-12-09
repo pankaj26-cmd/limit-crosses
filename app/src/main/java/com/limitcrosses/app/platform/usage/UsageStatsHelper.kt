@@ -359,4 +359,61 @@ class UsageStatsHelper(private val context: Context) {
             )
         }
     }
+
+    /**
+     * Computes today's monitored usage broken down by 24 hour-of-day buckets (in minutes)
+     * for Feature 3 Peak-Hour Heatmap inside Usage Details.
+     */
+    fun queryTodayHourlyUsageMinutes(
+        activePackages: Map<String, Pair<String, String>> = MONITORED_PACKAGES
+    ): List<Int> {
+        val bucketsSec = LongArray(24)
+        if (!hasUsagePermission() || usageStatsManager == null) {
+            return List(24) { 0 }
+        }
+        val todayMidnight = getTodayMidnightEpochMs()
+        val now = System.currentTimeMillis()
+        try {
+            val events = usageStatsManager.queryEvents(todayMidnight, now) ?: return List(24) { 0 }
+            val event = UsageEvents.Event()
+            val activeStarts = mutableMapOf<String, Long>()
+            val cal = Calendar.getInstance(TimeZone.getDefault())
+
+            fun creditSpan(sMs: Long, eMs: Long) {
+                if (eMs <= sMs) return
+                cal.timeInMillis = sMs
+                val hour = cal.get(Calendar.HOUR_OF_DAY).coerceIn(0, 23)
+                bucketsSec[hour] += ((eMs - sMs) / 1000L).coerceAtLeast(0L)
+            }
+
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                val pkg = event.packageName ?: continue
+                val time = event.timeStamp.coerceIn(todayMidnight, now)
+                when (event.eventType) {
+                    UsageEvents.Event.ACTIVITY_RESUMED, 1 -> {
+                        if (activePackages.containsKey(pkg)) {
+                            activeStarts[pkg] = time
+                        } else {
+                            activeStarts.entries.toList().forEach { (p, st) ->
+                                activeStarts.remove(p)
+                                creditSpan(st, time)
+                            }
+                        }
+                    }
+                    UsageEvents.Event.ACTIVITY_PAUSED, 2 -> {
+                        activeStarts.remove(pkg)?.let { st -> creditSpan(st, time) }
+                    }
+                    16, 17 -> {
+                        activeStarts.entries.toList().forEach { (p, st) ->
+                            activeStarts.remove(p)
+                            creditSpan(st, time)
+                        }
+                    }
+                }
+            }
+            activeStarts.values.forEach { st -> creditSpan(st, now) }
+        } catch (_: Exception) {}
+        return bucketsSec.map { (it / 60L).toInt() }
+    }
 }

@@ -2,10 +2,16 @@ package com.limitcrosses.app.data.repository
 
 import com.limitcrosses.app.core.model.AllowanceCalculator
 import com.limitcrosses.app.core.model.AppUsageInfo
+import com.limitcrosses.app.core.model.AuditActionType
+import com.limitcrosses.app.core.model.AuditLogEntry
 import com.limitcrosses.app.core.model.CombinedUsageReport
 import com.limitcrosses.app.core.model.ExtensionStatus
 import com.limitcrosses.app.core.model.FocusPolicyEvaluator
 import com.limitcrosses.app.core.model.MonitoredAppCatalog
+import com.limitcrosses.app.core.model.SosPassState
+import com.limitcrosses.app.core.model.UserRole
+import com.limitcrosses.app.core.model.WeeklyHabitScorecard
+import com.limitcrosses.app.core.security.SecurityManager
 import com.limitcrosses.app.data.local.LocalDataStorage
 import com.limitcrosses.app.domain.repository.DailyHistoryItem
 import com.limitcrosses.app.domain.repository.UsageRepository
@@ -75,32 +81,52 @@ class UsageRepositoryImpl(
             ((it.respondedAtEpochMs ?: 0L) >= todayMidnight || it.requestedAtEpochMs >= todayMidnight)
         }
 
+        val calNow = Calendar.getInstance()
+        val subCapFlex = localDataStorage.getSubCapAndFlexConfig()
+        val weekendBonus = FocusPolicyEvaluator.effectiveWeekendBonusMinutes(
+            config = subCapFlex,
+            dayOfWeek = calNow.get(Calendar.DAY_OF_WEEK)
+        )
+
         val evaluation = AllowanceCalculator.evaluateDailyAllowance(
-            baseLimitMinutes = limitMinutes,
+            baseLimitMinutes = limitMinutes + weekendBonus,
             totalUsedSeconds = totalUsedSeconds,
             activeExtensions = activeExtensions
         )
 
-        // Check Remote Admin Freeze & Bedtime / Study Focus Lock Schedule
+        // Check Remote Admin Freeze & Bedtime / Study Focus Lock Schedule & Emergency SOS Pass
         val freezeState = localDataStorage.getUserFreezeState(currentUserId)
         val isFrozenByAdmin = freezeState?.isFrozen == true
 
         val schedule = localDataStorage.getFocusSchedule()
-        val calNow = Calendar.getInstance()
         val minuteOfDay = calNow.get(Calendar.HOUR_OF_DAY) * 60 + calNow.get(Calendar.MINUTE)
         val isFocusScheduleActive = FocusPolicyEvaluator.isWithinFocusWindow(schedule, minuteOfDay)
 
+        val sosState = localDataStorage.getSosPassState()
+        val isSosPassActive = !isFrozenByAdmin && FocusPolicyEvaluator.isSosPassActive(sosState, now)
+        val sosExpiresAt = if (isSosPassActive) sosState?.expiresAtEpochMs ?: 0L else 0L
+
+        val breachedSubCaps = if (isSosPassActive) {
+            emptySet()
+        } else {
+            FocusPolicyEvaluator.evaluateBreachedSubCaps(appUsages, subCapFlex)
+        }
+
         val realRemainingSeconds = evaluation.remainingSeconds
-        val effectiveRemainingSeconds = if (isLoggedOut || simulatedLimitReached) 0L else realRemainingSeconds
+        val effectiveRemainingSeconds = when {
+            isLoggedOut || simulatedLimitReached -> 0L
+            isSosPassActive -> ((sosExpiresAt - now) / 1000L).coerceAtLeast(1L)
+            else -> realRemainingSeconds
+        }
         val effectiveUsedSeconds = if (isLoggedOut || simulatedLimitReached) (limitMinutes * 60L) else totalUsedSeconds
 
-        val isExhausted = isLoggedOut || simulatedLimitReached || (effectiveRemainingSeconds <= 0L)
-        val isLimitReached = isExhausted || isFrozenByAdmin || isFocusScheduleActive
+        val isExhausted = isLoggedOut || simulatedLimitReached || (!isSosPassActive && realRemainingSeconds <= 0L)
+        val isLimitReached = isExhausted || isFrozenByAdmin || (!isSosPassActive && isFocusScheduleActive)
 
         val blockReason = when {
             isLoggedOut -> "Signed out of Limit Crosses"
             isFrozenByAdmin -> freezeState?.reason?.ifBlank { null } ?: "Frozen by Administrator"
-            isFocusScheduleActive -> "${schedule.label} (${FocusPolicyEvaluator.formatMinuteOfDay(schedule.startMinuteOfDay)}–${FocusPolicyEvaluator.formatMinuteOfDay(schedule.endMinuteOfDay)})"
+            !isSosPassActive && isFocusScheduleActive -> "${schedule.label} (${FocusPolicyEvaluator.formatMinuteOfDay(schedule.startMinuteOfDay)}–${FocusPolicyEvaluator.formatMinuteOfDay(schedule.endMinuteOfDay)})"
             isExhausted -> "Combined daily allowance reached"
             else -> null
         }
@@ -151,8 +177,12 @@ class UsageRepositoryImpl(
             lastPolledEpochMs = System.currentTimeMillis(),
             streakDays = streakDays,
             isFrozenByAdmin = isFrozenByAdmin,
-            isFocusScheduleActive = isFocusScheduleActive,
-            blockReason = blockReason
+            isFocusScheduleActive = isFocusScheduleActive && !isSosPassActive,
+            blockReason = blockReason,
+            breachedSubCapPackages = breachedSubCaps,
+            isSosPassActive = isSosPassActive,
+            sosPassExpiresAtEpochMs = sosExpiresAt,
+            weekendFlexAppliedMinutes = weekendBonus
         )
 
         usageFlow.value = report
@@ -225,6 +255,76 @@ class UsageRepositoryImpl(
             cal.add(Calendar.DAY_OF_YEAR, -1)
         }
         return list
+    }
+
+    override fun getWeeklyHabitScorecard(): WeeklyHabitScorecard {
+        val history = getDailyHistory().map { it.usedMinutes to it.limitMinutes }
+        val activePackages = activePackagesMap()
+        val hourly = try {
+            usageStatsHelper.queryTodayHourlyUsageMinutes(activePackages)
+        } catch (_: Exception) {
+            List(24) { 0 }
+        }
+        val current = usageFlow.value
+        return FocusPolicyEvaluator.buildWeeklyHabitScorecard(
+            historyUsedAndLimitMin = history,
+            apps = current.apps,
+            streakDays = current.streakDays,
+            hourlyMinutes = hourly
+        )
+    }
+
+    override fun canActivateSosPassNow(): Boolean {
+        val uid = localDataStorage.getCurrentUserId() ?: "guest"
+        val isFrozen = localDataStorage.getUserFreezeState(uid)?.isFrozen == true
+        return FocusPolicyEvaluator.canActivateSosPass(
+            state = localDataStorage.getSosPassState(),
+            nowMs = System.currentTimeMillis(),
+            isFrozenByAdmin = isFrozen
+        )
+    }
+
+    override fun nextSosPassDaysRemaining(): Int {
+        return FocusPolicyEvaluator.nextSosAvailableInDays(
+            state = localDataStorage.getSosPassState(),
+            nowMs = System.currentTimeMillis()
+        )
+    }
+
+    override fun activateEmergencySosPass(reason: String): Result<SosPassState> {
+        val now = System.currentTimeMillis()
+        val uid = localDataStorage.getCurrentUserId() ?: "guest"
+        val isFrozen = localDataStorage.getUserFreezeState(uid)?.isFrozen == true
+        if (isFrozen) {
+            return Result.failure(IllegalStateException("SOS Pass is disabled while frozen by Administrator."))
+        }
+        val existing = localDataStorage.getSosPassState()
+        if (!FocusPolicyEvaluator.canActivateSosPass(existing, now, isFrozenByAdmin = false)) {
+            val daysLeft = FocusPolicyEvaluator.nextSosAvailableInDays(existing, now)
+            return Result.failure(IllegalStateException("Emergency SOS Pass is on weekly cooldown ($daysLeft day(s) remaining)."))
+        }
+        val cleanReason = reason.trim().ifBlank { "Urgent emergency check-in" }
+        val state = SosPassState(
+            activatedAtEpochMs = now,
+            expiresAtEpochMs = now + FocusPolicyEvaluator.SOS_DURATION_MS,
+            reason = cleanReason
+        )
+        localDataStorage.saveSosPassState(state)
+        localDataStorage.appendAuditLog(
+            AuditLogEntry(
+                id = SecurityManager.generateUuid(),
+                actorId = uid,
+                actorRole = UserRole.USER,
+                actionType = AuditActionType.SOS_PASS_ACTIVATED,
+                description = "Activated weekly 5-min Emergency SOS Pass: '$cleanReason'",
+                timestampEpochMs = now
+            )
+        )
+        try {
+            AppBlockerOverlayManager.hideOverlay()
+        } catch (_: Exception) {}
+        refreshUsageSync()
+        return Result.success(state)
     }
 
     private fun createEmptyReport(): CombinedUsageReport {

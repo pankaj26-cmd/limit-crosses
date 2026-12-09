@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,9 +54,15 @@ fun LimitReachedScreen(
     val resetTimerStr by dashboardViewModel.resetTimeFormatted.collectAsState()
     val activeBonusMinutes by dashboardViewModel.activeBonusMinutes.collectAsState()
     val pendingRequestMinutes by dashboardViewModel.pendingRequestMinutes.collectAsState()
+    val canUseSosPass by dashboardViewModel.canUseSosPass.collectAsState()
+    val sosCooldownDays by dashboardViewModel.sosCooldownDays.collectAsState()
+    val pendingUnfreezeReason by dashboardViewModel.pendingUnfreezeReason.collectAsState()
+    val context = LocalContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val currentUiStyle = LocalUiStyle.current
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var unfreezeReasonInput by remember { mutableStateOf("") }
+    var sosReasonInput by remember { mutableStateOf("") }
 
     val limitMin = usageReport?.dailyLimitMinutes ?: 30
     val totalUsedSeconds = usageReport?.totalUsedSeconds ?: 0L
@@ -412,7 +419,7 @@ fun LimitReachedScreen(
                 }
             }
 
-            // Action 1: Resume Using Apps (if allowance or extension available) OR Solve Puzzles to Request Time
+            // Action 1: Resume Using Apps OR Request Admin Unfreeze OR Solve Puzzles + Emergency 5m SOS Pass
             if (!isExhausted) {
                 Button(
                     onClick = onBackToDashboard,
@@ -427,11 +434,55 @@ fun LimitReachedScreen(
                     Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Resume Using Social Apps ($remainingMin min)",
+                        text = if (usageReport?.isSosPassActive == true) "Emergency SOS Active ($remainingMin min)" else "Resume Using Social Apps ($remainingMin min)",
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 15.sp,
                         color = Color.White
                     )
+                }
+            } else if (isFrozenByAdmin) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = CosmicSurface,
+                    border = BorderStroke(1.dp, CosmicWarning.copy(alpha = 0.65f))
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = if (pendingUnfreezeReason != null) "Unfreeze Request Pending" else "Request Admin to Unfreeze",
+                            fontWeight = FontWeight.Bold,
+                            color = CosmicWarning,
+                            fontSize = 15.sp
+                        )
+                        if (pendingUnfreezeReason != null) {
+                            Text(
+                                text = "Waiting for your Admin to review: \"$pendingUnfreezeReason\"",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CosmicTextSecondary
+                            )
+                        } else {
+                            OutlinedTextField(
+                                value = unfreezeReasonInput,
+                                onValueChange = { unfreezeReasonInput = it },
+                                label = { Text("Reason for unfreeze") },
+                                placeholder = { Text("e.g. Finished studying, please unfreeze") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    dashboardViewModel.submitUnfreezeRequest(unfreezeReasonInput) { _, msg ->
+                                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().height(46.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = CosmicPrimary)
+                            ) {
+                                Text("Send Unfreeze Request to Admin", fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                        }
+                    }
                 }
             } else {
                 Button(
@@ -450,6 +501,60 @@ fun LimitReachedScreen(
                         fontSize = 14.sp,
                         color = Color.White
                     )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Emergency 5-Min SOS Pass (1x/Week)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = CosmicSurface,
+                    border = BorderStroke(1.dp, if (canUseSosPass) CosmicWarning.copy(alpha = 0.6f) else CosmicCardBorder)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Emergency 5m SOS Pass", fontWeight = FontWeight.Bold, color = CosmicTextPrimary, fontSize = 14.sp)
+                            Text(
+                                text = if (canUseSosPass) "1/1 Weekly Left" else "Reset in ${sosCooldownDays}d",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (canUseSosPass) CosmicWarning else CosmicTextMuted
+                            )
+                        }
+                        if (canUseSosPass) {
+                            OutlinedTextField(
+                                value = sosReasonInput,
+                                onValueChange = { sosReasonInput = it },
+                                placeholder = { Text("Reason (logged to Admin, e.g. Urgent family DM)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    dashboardViewModel.activateEmergencySosPass(sosReasonInput) { _, msg ->
+                                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().height(42.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, CosmicWarning),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = CosmicWarning)
+                            ) {
+                                Text("Unlock 5-Min Emergency Pass (1x/Week)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        } else {
+                            Text(
+                                text = "Weekly emergency token used. Next 5m SOS pass unlocks in $sosCooldownDays day(s).",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CosmicTextMuted
+                            )
+                        }
+                    }
                 }
             }
 

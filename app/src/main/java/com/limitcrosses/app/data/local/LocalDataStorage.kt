@@ -44,6 +44,12 @@ class LocalDataStorage(context: Context) {
         private const val KEY_FOCUS_SCHEDULE_JSON = "focus_schedule_json"
         private const val KEY_USER_FREEZE_STATES_JSON = "user_freeze_states_json"
         private const val KEY_DAILY_USAGE_SNAPSHOTS_JSON = "daily_usage_snapshots_json"
+        private const val KEY_SOS_PASS_JSON = "sos_pass_json"
+        private const val KEY_SUB_CAP_FLEX_JSON = "sub_cap_flex_json"
+        private const val KEY_UNFREEZE_REQUESTS_JSON = "unfreeze_requests_json"
+        private const val KEY_PIN_LOCK_HASH = "pin_lock_hash"
+        private const val KEY_PIN_LOCK_ENABLED = "pin_lock_enabled"
+        private const val KEY_BIOMETRIC_UNLOCK_ENABLED = "biometric_unlock_enabled"
     }
 
     init {
@@ -754,6 +760,150 @@ class LocalDataStorage(context: Context) {
     // --- Cosmos Seed ---
     private fun ensureInitialCosmosSeed() {
         // Cosmos topics are pre-configured with authentic NASA and ESA citations
+    }
+
+    // --- v2.3.0 Feature 2: Emergency 5m SOS Pass (1x / 7 Days) ---
+    fun getSosPassState(): SosPassState? {
+        val jsonStr = prefs.getString(KEY_SOS_PASS_JSON, null) ?: return null
+        return try {
+            val obj = JSONObject(jsonStr)
+            SosPassState(
+                activatedAtEpochMs = obj.optLong("activatedAtEpochMs", 0L),
+                expiresAtEpochMs = obj.optLong("expiresAtEpochMs", 0L),
+                reason = obj.optString("reason", "")
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun saveSosPassState(state: SosPassState) {
+        val obj = JSONObject().apply {
+            put("activatedAtEpochMs", state.activatedAtEpochMs)
+            put("expiresAtEpochMs", state.expiresAtEpochMs)
+            put("reason", state.reason)
+        }
+        prefs.edit().putString(KEY_SOS_PASS_JSON, obj.toString()).apply()
+        notifyDataChanged()
+    }
+
+    // --- v2.3.0 Feature 6: Per-App Sub-Caps & Weekend Flex ---
+    fun getSubCapAndFlexConfig(): SubCapAndFlexConfig {
+        val jsonStr = prefs.getString(KEY_SUB_CAP_FLEX_JSON, null) ?: return SubCapAndFlexConfig()
+        return try {
+            val obj = JSONObject(jsonStr)
+            val capsObj = obj.optJSONObject("perAppMaxMinutes")
+            val caps = mutableMapOf<String, Int>()
+            if (capsObj != null) {
+                val keys = capsObj.keys()
+                while (keys.hasNext()) {
+                    val pkg = keys.next()
+                    val v = capsObj.optInt(pkg, 0)
+                    if (v > 0) caps[pkg] = v
+                }
+            }
+            SubCapAndFlexConfig(
+                perAppMaxMinutes = caps,
+                weekendFlexEnabled = obj.optBoolean("weekendFlexEnabled", false),
+                weekendBonusMinutes = obj.optInt("weekendBonusMinutes", 15).coerceIn(0, 60)
+            )
+        } catch (_: Exception) {
+            SubCapAndFlexConfig()
+        }
+    }
+
+    fun saveSubCapAndFlexConfig(config: SubCapAndFlexConfig) {
+        val capsObj = JSONObject()
+        config.perAppMaxMinutes.forEach { (pkg, maxMin) ->
+            if (maxMin > 0) capsObj.put(pkg, maxMin)
+        }
+        val obj = JSONObject().apply {
+            put("perAppMaxMinutes", capsObj)
+            put("weekendFlexEnabled", config.weekendFlexEnabled)
+            put("weekendBonusMinutes", config.weekendBonusMinutes.coerceIn(0, 60))
+        }
+        prefs.edit().putString(KEY_SUB_CAP_FLEX_JSON, obj.toString()).apply()
+        notifyDataChanged()
+    }
+
+    // --- v2.3.0 Feature 4: Anti-Bypass PIN / Biometric Lock ---
+    fun isPinLockEnabled(): Boolean =
+        prefs.getBoolean(KEY_PIN_LOCK_ENABLED, false) && !prefs.getString(KEY_PIN_LOCK_HASH, null).isNullOrBlank()
+
+    fun isBiometricUnlockEnabled(): Boolean =
+        prefs.getBoolean(KEY_BIOMETRIC_UNLOCK_ENABLED, true)
+
+    fun setPinLock(pinPlain: String, biometricEnabled: Boolean) {
+        val clean = pinPlain.trim()
+        if (clean.length < 4) return
+        val hash = SecurityManager.hashPassword("PIN_SALT_V1_$clean")
+        prefs.edit()
+            .putString(KEY_PIN_LOCK_HASH, hash)
+            .putBoolean(KEY_PIN_LOCK_ENABLED, true)
+            .putBoolean(KEY_BIOMETRIC_UNLOCK_ENABLED, biometricEnabled)
+            .apply()
+    }
+
+    fun disablePinLock() {
+        prefs.edit()
+            .putBoolean(KEY_PIN_LOCK_ENABLED, false)
+            .remove(KEY_PIN_LOCK_HASH)
+            .apply()
+    }
+
+    fun verifyPin(pinPlain: String): Boolean {
+        val stored = prefs.getString(KEY_PIN_LOCK_HASH, null) ?: return false
+        return SecurityManager.verifyPassword("PIN_SALT_V1_${pinPlain.trim()}", stored)
+    }
+
+    // --- v2.3.0 Feature 5: In-App Unfreeze Requests ---
+    fun saveUnfreezeRequest(req: UnfreezeRequest) {
+        val list = getAllUnfreezeRequests().toMutableList()
+        val idx = list.indexOfFirst { it.id == req.id }
+        if (idx >= 0) list[idx] = req else list.add(req)
+        val arr = JSONArray()
+        list.forEach { item ->
+            arr.put(JSONObject().apply {
+                put("id", item.id)
+                put("userId", item.userId)
+                put("userEmail", item.userEmail)
+                put("userName", item.userName)
+                put("reason", item.reason)
+                put("inviteCode", item.inviteCode ?: "")
+                put("status", item.status.name)
+                put("requestedAtEpochMs", item.requestedAtEpochMs)
+                put("respondedAtEpochMs", item.respondedAtEpochMs ?: 0L)
+                put("adminNotes", item.adminNotes ?: "")
+            })
+        }
+        prefs.edit().putString(KEY_UNFREEZE_REQUESTS_JSON, arr.toString()).apply()
+        notifyDataChanged()
+    }
+
+    fun getAllUnfreezeRequests(): List<UnfreezeRequest> {
+        val jsonStr = prefs.getString(KEY_UNFREEZE_REQUESTS_JSON, null) ?: return emptyList()
+        val out = mutableListOf<UnfreezeRequest>()
+        try {
+            val arr = JSONArray(jsonStr)
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                out.add(
+                    UnfreezeRequest(
+                        id = obj.getString("id"),
+                        userId = obj.getString("userId"),
+                        userEmail = obj.optString("userEmail", ""),
+                        userName = obj.optString("userName", ""),
+                        reason = obj.optString("reason", ""),
+                        inviteCode = obj.optString("inviteCode").takeIf { it.isNotEmpty() },
+                        status = ExtensionStatus.valueOf(obj.optString("status", ExtensionStatus.PENDING.name)),
+                        requestedAtEpochMs = obj.optLong("requestedAtEpochMs", 0L),
+                        respondedAtEpochMs = obj.optLong("respondedAtEpochMs", 0L).takeIf { it > 0L },
+                        adminNotes = obj.optString("adminNotes").takeIf { it.isNotEmpty() }
+                    )
+                )
+            }
+        } catch (_: Exception) {}
+        return out
     }
 }
 

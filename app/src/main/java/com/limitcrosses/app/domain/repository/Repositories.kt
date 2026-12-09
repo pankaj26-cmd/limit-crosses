@@ -31,6 +31,10 @@ interface UsageRepository {
     suspend fun isTrackingActive(): Boolean
     suspend fun getResetTimeMillis(): Long
     fun getDailyHistory(): List<DailyHistoryItem>
+    fun getWeeklyHabitScorecard(): WeeklyHabitScorecard
+    fun activateEmergencySosPass(reason: String): Result<SosPassState>
+    fun canActivateSosPassNow(): Boolean
+    fun nextSosPassDaysRemaining(): Int
     fun setSimulatedLimitReached(reached: Boolean)
 }
 
@@ -78,6 +82,13 @@ interface AdminRepository {
         freeze: Boolean,
         reason: String
     ): Result<RemoteFreezeState>
+    suspend fun listPendingUnfreezeRequests(): Result<List<UnfreezeRequest>>
+    suspend fun reviewUnfreezeRequest(
+        adminId: String,
+        requestId: String,
+        approve: Boolean,
+        notes: String? = null
+    ): Result<UnfreezeRequest>
     suspend fun modifyUserLimit(adminId: String, targetUserId: String, newMinutes: Int, reason: String): Result<DailyLimitConfig>
     suspend fun listAuditLogs(): Result<List<AuditLogEntry>>
     suspend fun listAllInvites(): Result<List<InviteCode>>

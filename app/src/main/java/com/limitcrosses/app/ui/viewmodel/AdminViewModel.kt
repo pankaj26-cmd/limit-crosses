@@ -21,6 +21,7 @@ data class AdminUiState(
     val userInactiveAlerts: List<String> = emptyList(), // Alerts if user uninstalled or disconnected
     val pendingExtensions: List<ExtensionRequest> = emptyList(),
     val allExtensions: List<ExtensionRequest> = emptyList(),
+    val pendingUnfreezeRequests: List<UnfreezeRequest> = emptyList(),
     val pendingDeletions: List<AccountDeletionRequest> = emptyList(),
     val activeInvites: List<InviteCode> = emptyList(),
     val auditLogs: List<AuditLogEntry> = emptyList(),
@@ -66,6 +67,7 @@ class AdminViewModel(
             val users = usersRes.getOrDefault(emptyList())
             val allExts = allExtRes.getOrDefault(emptyList())
             val pendingExts = allExts.filter { it.status == ExtensionStatus.PENDING }
+            val pendingUnfreezes = adminRepository.listPendingUnfreezeRequests().getOrDefault(emptyList())
             val pendingDeletions = pendingDelRes.getOrDefault(emptyList())
 
             // Map user limits
@@ -198,6 +200,7 @@ class AdminViewModel(
                 userInactiveAlerts = inactiveAlerts,
                 pendingExtensions = pendingExts,
                 allExtensions = allExts,
+                pendingUnfreezeRequests = pendingUnfreezes,
                 pendingDeletions = pendingDeletions,
                 activeInvites = invRes.getOrDefault(emptyList()),
                 auditLogs = auditRes.getOrDefault(emptyList())
@@ -301,6 +304,25 @@ class AdminViewModel(
                 refreshAll()
             }.onFailure { ex ->
                 _uiState.value = _uiState.value.copy(errorMessage = ex.message ?: "Failed to update freeze state.")
+            }
+        }
+    }
+
+    fun reviewUnfreezeRequest(
+        requestId: String,
+        approve: Boolean,
+        notes: String? = null
+    ) {
+        viewModelScope.launch {
+            val admin = authRepository.getActiveUser() ?: return@launch
+            val res = adminRepository.reviewUnfreezeRequest(admin.id, requestId, approve, notes)
+            res.onSuccess {
+                _uiState.value = _uiState.value.copy(
+                    successMessage = if (approve) "Approved & unfrozen user apps!" else "Kept user apps frozen."
+                )
+                refreshAll()
+            }.onFailure { ex ->
+                _uiState.value = _uiState.value.copy(errorMessage = ex.message ?: "Failed to review unfreeze request.")
             }
         }
     }

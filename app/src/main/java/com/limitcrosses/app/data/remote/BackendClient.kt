@@ -53,6 +53,14 @@ interface BackendClient {
         freeze: Boolean,
         reason: String
     ): Result<RemoteFreezeState>
+    suspend fun submitUnfreezeRequest(userId: String, reason: String): Result<UnfreezeRequest>
+    suspend fun listPendingUnfreezeRequests(): Result<List<UnfreezeRequest>>
+    suspend fun adminReviewUnfreezeRequest(
+        adminId: String,
+        requestId: String,
+        approve: Boolean,
+        notes: String? = null
+    ): Result<UnfreezeRequest>
 
     suspend fun adminGenerateInvite(
         adminId: String,

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.limitcrosses.app.core.model.AccountDeletionRequest
 import com.limitcrosses.app.core.model.FocusScheduleConfig
+import com.limitcrosses.app.core.model.SubCapAndFlexConfig
 import com.limitcrosses.app.core.model.UserAccount
 import com.limitcrosses.app.data.local.LocalDataStorage
 import com.limitcrosses.app.domain.repository.AuthRepository
@@ -18,6 +19,9 @@ data class SettingsUiState(
     val showUiPickerOnLaunch: Boolean = true,
     val optedInOptionalApps: Set<String> = emptySet(),
     val focusSchedule: FocusScheduleConfig = FocusScheduleConfig(),
+    val subCapFlex: SubCapAndFlexConfig = SubCapAndFlexConfig(),
+    val isPinLockEnabled: Boolean = false,
+    val isBiometricUnlockEnabled: Boolean = true,
     val isCloudSyncEnabled: Boolean = false,
     val cloudEndpoint: String = "",
     val currentUser: UserAccount? = null,
@@ -40,6 +44,9 @@ class SettingsViewModel(
             showUiPickerOnLaunch = localDataStorage.shouldShowUiPickerOnLaunch(),
             optedInOptionalApps = localDataStorage.getOptedInOptionalPackages(),
             focusSchedule = localDataStorage.getFocusSchedule(),
+            subCapFlex = localDataStorage.getSubCapAndFlexConfig(),
+            isPinLockEnabled = localDataStorage.isPinLockEnabled(),
+            isBiometricUnlockEnabled = localDataStorage.isBiometricUnlockEnabled(),
             isCloudSyncEnabled = localDataStorage.isCloudSyncEnabled(),
             cloudEndpoint = localDataStorage.getCloudEndpoint()
         )
@@ -89,6 +96,53 @@ class SettingsViewModel(
         localDataStorage.saveFocusSchedule(config)
         _uiState.value = _uiState.value.copy(focusSchedule = config)
     }
+
+    fun setWeekendFlexEnabled(enabled: Boolean, bonusMinutes: Int = 15) {
+        val updated = _uiState.value.subCapFlex.copy(
+            weekendFlexEnabled = enabled,
+            weekendBonusMinutes = bonusMinutes.coerceIn(0, 60)
+        )
+        localDataStorage.saveSubCapAndFlexConfig(updated)
+        _uiState.value = _uiState.value.copy(subCapFlex = updated)
+    }
+
+    fun setPerAppSubCap(packageName: String, maxMinutes: Int) {
+        val currentMap = _uiState.value.subCapFlex.perAppMaxMinutes.toMutableMap()
+        if (maxMinutes <= 0) {
+            currentMap.remove(packageName)
+        } else {
+            currentMap[packageName] = maxMinutes.coerceIn(1, 45)
+        }
+        val updated = _uiState.value.subCapFlex.copy(perAppMaxMinutes = currentMap)
+        localDataStorage.saveSubCapAndFlexConfig(updated)
+        _uiState.value = _uiState.value.copy(subCapFlex = updated)
+    }
+
+    fun enablePinLock(pinPlain: String, biometricEnabled: Boolean): Boolean {
+        val clean = pinPlain.trim()
+        if (clean.length < 4 || !clean.all(Char::isDigit)) {
+            _uiState.value = _uiState.value.copy(errorMessage = "Please enter at least 4 digits for the Security PIN.")
+            return false
+        }
+        localDataStorage.setPinLock(clean, biometricEnabled)
+        _uiState.value = _uiState.value.copy(
+            isPinLockEnabled = true,
+            isBiometricUnlockEnabled = biometricEnabled,
+            statusMessage = "Anti-Bypass PIN Lock enabled.",
+            errorMessage = null
+        )
+        return true
+    }
+
+    fun disablePinLock() {
+        localDataStorage.disablePinLock()
+        _uiState.value = _uiState.value.copy(
+            isPinLockEnabled = false,
+            statusMessage = "Security PIN Lock disabled."
+        )
+    }
+
+    fun verifyPin(pinPlain: String): Boolean = localDataStorage.verifyPin(pinPlain)
 
     fun refreshDeletionStatus() {
         viewModelScope.launch {

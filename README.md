@@ -169,3 +169,10 @@ The codebase includes automated unit test suites covering core business logic:
 * Project: **Limit Crosses**  
 
 *Designed and crafted with mindful focus by Pankaj Yadav.*
+
+---
+
+## License & Copyright
+
+Copyright © 2026 **Pankaj Yadav** ([@pankaj26-cmd](https://github.com/pankaj26-cmd)).  
+Licensed under the [MIT License](LICENSE). All original code, design, and assets of **Limit Crosses** are copyrighted by Pankaj Yadav.
